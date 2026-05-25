@@ -1,0 +1,146 @@
+// HausLab – Datenmodell
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String         @id @default(cuid())
+  username     String         @unique
+  name         String
+  passwordHash String
+  role         String         @default("standard") // admin | standard | guest
+  createdAt    DateTime       @default(now())
+  devices      Device[]
+  licenses     License[]
+  userPasswords UserPassword[]
+}
+
+model Category {
+  id      String   @id @default(cuid())
+  name    String
+  icon    String   @default("box")
+  color   String   @default("#ffb454")
+  pc      Boolean  @default(false)
+  custom  Json?    // Liste eigener Zusatzfeld-Namen
+  devices Device[]
+}
+
+model Brand {
+  id        String  @id @default(cuid())
+  name      String  @unique
+  color     String  @default("#46d3e6")
+  textColor String?
+}
+
+model Device {
+  id            String    @id @default(cuid())
+  name          String
+  brand         String?
+  serial        String?
+  purchaseDate  String?
+  price         Float?
+  warrantyUntil String?
+  retailer      String?
+  ip            String?
+  image         String?
+  specs         Json?     // { cpu, ram, gpu, board, os }
+  fields        Json?     // eigene Zusatzfelder
+  category      Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId    String
+  owner         User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId       String?
+  createdAt     DateTime  @default(now())
+
+  @@index([categoryId])
+}
+
+model License {
+  id           String  @id @default(cuid())
+  name         String
+  key          String?
+  type         String  @default("abo") // abo | lifetime
+  cost         Float?
+  interval     String  @default("monthly")
+  renewalDate  String?
+  cancelPeriod String?
+  reminder     Boolean @default(true)
+  notes        String?
+  loginUser    String?
+  loginPass    String? // verschlüsselt (AES-256-GCM)
+  owner        User?   @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId      String?
+}
+
+model Filament {
+  id        String  @id @default(cuid())
+  brand     String?
+  type      String  @default("PLA")
+  color     String?
+  colorHex  String?
+  remaining Float?
+  total     Float?
+  retailer  String?
+  price     Float?
+  date      String?
+}
+
+model Nozzle {
+  id        String @id @default(cuid())
+  material  String
+  diameter  String
+  condition String
+  compat    String?
+}
+
+model LanCable {
+  id        String  @id @default(cuid())
+  type      String
+  length    String?
+  color     String?
+  colorHex  String?
+  status    String  @default("stock") // stock | active
+  fromPoint String?
+  toPoint   String?
+}
+
+model VideoCable {
+  id        String  @id @default(cuid())
+  type      String
+  length    String?
+  color     String?
+  colorHex  String?
+  feature   String?
+  status    String  @default("stock")
+  fromPoint String?
+  toPoint   String?
+}
+
+model ServerPassword {
+  id       String  @id @default(cuid())
+  name     String
+  host     String?
+  user     String?
+  pass     String? // verschlüsselt
+  port     String?
+  protocol String  @default("SSH")
+  deviceId String?
+  notes    String?
+}
+
+model UserPassword {
+  id      String  @id @default(cuid())
+  service String
+  user    String?
+  pass    String? // verschlüsselt
+  url     String?
+  notes   String?
+  owner   User    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId String
+
+  @@index([ownerId])
+}
