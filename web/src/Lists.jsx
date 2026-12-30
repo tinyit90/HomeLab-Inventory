@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 import { Hammer, Plus, Trash2 } from "lucide-react";
-import { AREAS, SLOTS, STATUS, summary, TYPES, typesOf } from "../../shared/catalog.js";
+import { AREAS, CONDITIONS, PLANS, SLOTS, STATUS, summary, TYPES, typesOf } from "../../shared/catalog.js";
 import { checkBuild } from "../../shared/compat.js";
 import { api, day, daysLeft, Dialog, Empty, Err, eur, Field, go, Head, inUse, ItemRow, Left, placeOf, SaveButtons, Status, TypeIcon, useAction, useApp } from "./ui.jsx";
 import { ItemForm } from "./ItemForm.jsx";
 
 const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
-export const matches = (data, i, q) => { const t = [i.name, i.brand, i.model, i.serial, i.notes, i.shop, TYPES[i.type].label, placeOf(data, i.room_id), ...Object.values(i.specs).flat(), ...data.addresses.filter((a) => a.item_id === i.id).flatMap((a) => [a.ip, a.mac, a.mac?.replace(/:/g, ""), a.hostname])].join(" ").toLowerCase(); return words(q).every((w) => t.includes(w)); };
+export const matches = (data, i, q) => { const t = [i.name, i.brand, i.model, i.serial, i.notes, i.shop, TYPES[i.type].label, i.legacy ? "alte hardware" : "", i.year, CONDITIONS[i.condition], PLANS[i.plan], placeOf(data, i.room_id), ...Object.values(i.specs).flat(), ...data.addresses.filter((a) => a.item_id === i.id).flatMap((a) => [a.ip, a.mac, a.mac?.replace(/:/g, ""), a.hostname])].join(" ").toLowerCase(); return words(q).every((w) => t.includes(w)); };
 
 export function ItemList({ types, items, empty }) {
   const { data } = useApp(), [type, setType] = useState(""), [status, setStatus] = useState("da");
@@ -17,13 +17,26 @@ export function ItemList({ types, items, empty }) {
   return <div className="stack">
     <div className="row wrap between"><div className="tabs" style={{ minWidth: 0 }}>{have.length > 1 && [["", "Alle"], ...have.map((t) => [t, TYPES[t].plural])].map(([t, l]) => <button key={t} className="tab" aria-pressed={cur === t} onClick={() => setType(t)}>{l}</button>)}</div>
       <select aria-label="Status" style={{ width: "auto" }} value={status} onChange={(e) => setStatus(e.target.value)}><option value="da">Alles, was da ist</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="alle">Wirklich alles</option></select></div>
-    {list.length ? <div className="card list">{list.map((i) => <ItemRow key={i.id} item={i} sub={[summary(i), host(i) && `in ${host(i)}`, placeOf(data, i.room_id)].filter(Boolean).join(" · ") || TYPES[i.type].label} right={i.status !== "aktiv" ? <Status s={i.status} /> : i.type === "filament" && i.specs.left != null ? <span className={"chip " + (i.specs.left < 150 ? "red" : "")}>{i.specs.left} g</span> : i.warranty_until && daysLeft(i.warranty_until) >= 0 && daysLeft(i.warranty_until) < 90 ? <Left date={i.warranty_until} /> : null} />)}</div> : <Empty title="Hier ist gerade nichts">Ändere den Filter oben rechts.</Empty>}
+    {list.length ? <div className="card list">{list.map((i) => <ItemRow key={i.id} item={i} sub={[i.legacy && i.year && `ca. ${i.year}`, i.legacy && CONDITIONS[i.condition], i.legacy && PLANS[i.plan], summary(i), host(i) && `in ${host(i)}`, placeOf(data, i.room_id)].filter(Boolean).join(" · ") || TYPES[i.type].label} right={i.status !== "aktiv" ? <Status s={i.status} /> : i.type === "filament" && i.specs.left != null ? <span className={"chip " + (i.specs.left < 150 ? "red" : "")}>{i.specs.left} g</span> : i.warranty_until && daysLeft(i.warranty_until) >= 0 && daysLeft(i.warranty_until) < 90 ? <Left date={i.warranty_until} /> : null} />)}</div> : <Empty title="Hier ist gerade nichts">Ändere den Filter oben rechts.</Empty>}
   </div>;
 }
 
-export function AreaPage({ area, sub, emptyText }) {
+export function AreaPage({ area, sub, emptyText, tabs }) {
   const [add, setAdd] = useState(false), types = typesOf(area), btn = <button className="btn main" onClick={() => setAdd(true)}><Plus size={18} />Eintragen</button>;
-  return <><Head title={AREAS[area]} sub={sub}>{btn}</Head><ItemList types={types} empty={<Empty title="Noch nichts eingetragen">{emptyText}</Empty>} />{add && <ItemForm initial={{}} types={types} onClose={() => setAdd(false)} onSaved={(i) => go(`/eintrag/${i.id}`)} />}</>;
+  return <><Head title={AREAS[area]} sub={sub}>{btn}</Head>{tabs}<ItemList types={types} empty={<Empty title="Noch nichts eingetragen">{emptyText}</Empty>} />{add && <ItemForm initial={{}} types={types} onClose={() => setAdd(false)} onSaved={(i) => go(`/eintrag/${i.id}`)} />}</>;
+}
+
+// Lager mit zweitem Reiter: alte Hardware aus allen Bereichen, sortierbar danach, was damit passieren soll
+export function Stock({ tab }) {
+  const { data } = useApp(), old = tab === "alt", [add, setAdd] = useState(false), [plan, setPlan] = useState("");
+  const all = data.items.filter((i) => i.legacy), here = all.filter((i) => i.status !== "verkauft"), list = all.filter((i) => !plan || (plan === "offen" ? !i.plan : i.plan === plan));
+  const tabs = <div className="tabs"><button className="tab" aria-pressed={!old} onClick={() => go("/lager")}>Kabel, Filament & Co.</button><button className="tab" aria-pressed={old} onClick={() => go("/lager/alt")}>Alte Hardware ({here.length})</button></div>;
+  if (!old) return <AreaPage area="lager" sub="Kabel, Filament, Düsen, Ersatzteile und alte Hardware" emptyText="Was liegt in deinen Schubladen? Einzelne PC-Teile gehören in die PC-Werkstatt, altes Zeug in „Alte Hardware“." tabs={tabs} />;
+  const types = Object.keys(TYPES).filter((t) => !["software", "vm", "filament"].includes(t));
+  return <><Head title="Alte Hardware" sub="Ohne Rechnung und Garantie, aber noch da"><button className="btn main" onClick={() => setAdd(true)}><Plus size={18} />Eintragen</button></Head>{tabs}
+    {all.length > 0 && <select aria-label="Was soll damit passieren?" style={{ width: "auto", justifySelf: "start" }} value={plan} onChange={(e) => setPlan(e.target.value)}><option value="">Alle Pläne</option><option value="offen">Noch offen</option>{Object.entries(PLANS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
+    <ItemList types={types} items={list} empty={all.length ? <Empty title="Dafür ist nichts eingetragen">Wähle oben einen anderen Plan.</Empty> : <Empty title="Noch keine alte Hardware">Trage ein, was im Keller oder in der Kiste liegt. Name und Art reichen, alles andere ist freiwillig.</Empty>} />
+    {add && <ItemForm initial={{ legacy: 1, status: "lager" }} types={types} onClose={() => setAdd(false)} onSaved={(i) => go(`/eintrag/${i.id}`)} />}</>;
 }
 
 function PlanDialog({ onClose, template = "" }) {

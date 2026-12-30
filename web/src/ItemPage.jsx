@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
-import { AREAS, TYPES } from "../../shared/catalog.js";
+import { AREAS, CONDITIONS, PLANS, TYPES } from "../../shared/catalog.js";
 import { api, byIp, CopyText, day, Empty, Err, eur, go, Head, Left, placeOf, Status, useAction, useApp, webUrl } from "./ui.jsx";
 import { ItemForm } from "./ItemForm.jsx";
 import { Files } from "./Files.jsx";
@@ -28,13 +28,13 @@ export function ItemPage({ id }) {
   const network = !["software", "lager"].includes(def.area) && !def.part;
   const facts = [
     ["Marke / Modell", [item.brand, item.model].filter(Boolean).join(" ")], ...def.fields.map((x) => { const v = item.specs[x.key]; if (v == null || v === "" || (Array.isArray(v) && !v.length)) return [x.label, null]; return [x.label, x.key === "expires" ? <>{day(v)} <Left date={v} /></> : x.type === "date" ? day(v) : x.copy ? <CopyText text={v} /> : x.type === "number" ? `${v.toLocaleString("de-DE", { useGrouping: false })} ${x.unit || ""}` : [v].flat().join(", ")]; }),
-    ["Seriennummer", item.serial && <CopyText text={item.serial} />], ["Gekauft", [day(item.bought_at), item.shop].filter(Boolean).join(", ")], ["Preis", item.price != null && eur(item.price)], ["Garantie", item.warranty_until && <>{day(item.warranty_until)} <Left date={item.warranty_until} /></>], ["Raum", placeOf(data, item.room_id)],
+    ["Seriennummer", item.serial && <CopyText text={item.serial} />], ["Gekauft", [day(item.bought_at), item.shop].filter(Boolean).join(", ")], ["Preis", item.price != null && eur(item.price)], ["Garantie", item.warranty_until && <>{day(item.warranty_until)} <Left date={item.warranty_until} /></>], ["Baujahr", item.year && `ca. ${item.year}`], ["Zustand", CONDITIONS[item.condition]], ["Was damit passiert", PLANS[item.plan]], ["Raum", placeOf(data, item.room_id)],
   ].filter(([, v]) => v);
   const parent = find(item.parent_id), uplink = find(item.uplink_id), deviceList = (item.device_ids || []).map(find).filter(Boolean);
   const links = [[def.part ? "Steckt in" : item.type === "vm" ? "Läuft auf" : "Gehört zu", parent && <Ref i={parent} />], ["Angeschlossen an", uplink && <Ref i={uplink} extra={item.uplink_port} />], [item.type === "server" ? "Darauf laufen" : "Dazu gehört", inside.length > 0 && inside.map((i) => <Ref key={i.id} i={i} />)], ["Daran hängen", down.length > 0 && down.map((i) => <Ref key={i.id} i={i} extra={i.uplink_port} />)], ["Installiert auf", deviceList.length > 0 && deviceList.map((i) => <Ref key={i.id} i={i} />)], ["Programme", software.length > 0 && software.map((i) => <Ref key={i.id} i={i} />)]].filter(([, v]) => v);
   return <>
     <div><button className="btn bare sm" onClick={() => go("/" + def.area)}><ArrowLeft size={17} />{AREAS[def.area]}</button></div>
-    <Head title={item.name} sub={<span className="row wrap">{def.label}<Status s={item.status} /></span>}>
+    <Head title={item.name} sub={<span className="row wrap">{def.label}<Status s={item.status} />{!!item.legacy && <span className="chip">Alte Hardware</span>}</span>}>
       {item.url && <a className="btn" href={webUrl(item.url)} target="_blank" rel="noreferrer"><ExternalLink size={17} />Öffnen</a>}
       <button className="btn" onClick={() => setEdit(true)}><Pencil size={17} />Bearbeiten</button><button className="ico" aria-label="Löschen" onClick={del}><Trash2 size={19} /></button>
     </Head>
@@ -48,7 +48,7 @@ export function ItemPage({ id }) {
           {addrs.length === 0 && <p className="mute">Noch keine Adresse.</p>}{addrs.map((a) => <div key={a.id} className="row between"><div>{a.ip && <div><CopyText text={a.ip} /></div>}{a.mac && <div><CopyText text={a.mac} /></div>}<div className="small mute">{[data.networks.find((n) => n.id === a.network_id)?.name, a.label, ASSIGN[a.assign]].filter(Boolean).join(", ")}</div></div><button className="ico" aria-label="Adresse bearbeiten" onClick={() => setAddr(a)}><Pencil size={17} /></button></div>)}</section>}
       </div>
       <div className="stack">
-        <Files item={id} />
+        <Files item={id} start={item.legacy ? "foto" : undefined} />
         <section className="card pad stack"><div className="row between"><h2>Dokumentation</h2><button className="btn sm" onClick={() => setDoc(true)}><Plus size={16} />Anleitung</button></div>{docs.length === 0 && <p className="mute">Noch keine Anleitung.</p>}{docs.map((d) => <div key={d.id}><button className="link" onClick={() => go(`/dokument/${d.id}`)}>{d.title}</button></div>)}</section>
         {log.length > 0 && <section className="card pad stack"><h2>Verlauf</h2><dl className="facts">{log.slice(0, 20).map((h, i) => <React.Fragment key={i}><dt>{new Date(h.at).toLocaleDateString("de-DE")}</dt><dd>{h.text}</dd></React.Fragment>)}</dl></section>}
       </div>

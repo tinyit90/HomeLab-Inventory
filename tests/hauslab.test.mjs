@@ -64,6 +64,14 @@ test("Vorlage speichern und daraus planen", async () => {
   assert.equal((await ok("GET", "/data")).items.find((i) => i.serial === "GEHEIM").status, "lager");
 });
 
+test("Alte Hardware ohne Rechnung", async () => {
+  const i = await ok("POST", "/items", { type: "gpu", name: "GTX 660", legacy: 1, year: "2012", condition: "unbekannt", plan: "verkaufen", status: "lager" });
+  assert.deepEqual([i.legacy, i.year, i.condition, i.plan], [1, 2012, "unbekannt", "verkaufen"]);
+  assert.equal((await ok("PATCH", `/items/${i.id}`, { name: "GTX 660 Ti" })).year, 2012);
+  assert.equal((await call("PATCH", `/items/${i.id}`, { year: "alt" })).status, 400);
+  assert.equal((await ok("PATCH", `/items/${i.id}`, { plan: "quatsch" })).plan, null);
+});
+
 test("Dateien", async () => {
   const it = await ok("POST", "/items", { type: "tv", name: "TV" });
   const f = await ok("POST", `/files?item=${it.id}&kind=rechnung&name=${encodeURIComponent("../../böse „1“.pdf")}`, new TextEncoder().encode("%PDF"), { "Content-Type": "application/pdf" });

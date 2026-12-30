@@ -10,7 +10,7 @@ Läuft im eigenen Heimnetz, für PC und Handy, hell und dunkel.
 - **Geräte:** Handys, Tablets, Laptops, Monitore, Fernseher, Player, Drucker, Peripherie, Kameras, Smart Home
 - **Netzwerk:** IP-Karte pro Netz, MAC-Adressen, FRITZ!Boxen, Switches, Proxmox, VMs. Geräte lassen sich aus der FRITZ!Box einlesen.
 - **Software & Dokumente:** Programme, Lizenzen mit Ablaufdatum, Anleitungen, PDFs
-- **Lager:** Kabel, Filament, Düsen, Ersatzteile
+- **Lager:** Kabel, Filament, Düsen, Ersatzteile und alte Hardware ohne Rechnung und Garantie
 
 ## Installieren
 

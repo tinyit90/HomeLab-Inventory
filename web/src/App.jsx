@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppWindow, Archive, House, MonitorSmartphone, Network as Net, PcCase, Search as Lens, Settings as Gear } from "lucide-react";
 import { api, Ctx, Err, Field } from "./ui.jsx";
-import { AreaPage, Search, Start, Workshop } from "./Lists.jsx";
+import { AreaPage, Search, Start, Stock, Workshop } from "./Lists.jsx";
 import { ItemPage } from "./ItemPage.jsx";
 import { Network } from "./Network.jsx";
 import { DocPage, Software } from "./Software.jsx";
@@ -33,7 +33,7 @@ export default function App() {
   if (!me.user || !data) return <Gate key={String(me.ready)} ready={me.ready} onIn={check} />;
   const [page, sub] = path, area = page === "eintrag" ? TYPES[data.items.find((i) => i.id === sub)?.type]?.area : page === "dokument" ? "software" : page, cur = (k) => (area === k ? "page" : undefined);
   const view = q.trim() ? <Search q={q} /> : page === "eintrag" ? <ItemPage key={sub} id={sub} /> : page === "dokument" ? <DocPage key={sub} id={sub} /> : page === "werkstatt" ? <Workshop /> : page === "netzwerk" ? <Network sub={sub} /> : page === "software" ? <Software key={sub} tab={sub} /> : page === "einstellungen" ? <Settings />
-    : page === "geraete" ? <AreaPage key={page} area={page} sub="Handys, Monitore, Fernseher, Drucker und alles andere mit Stecker" emptyText="Trage dein erstes Gerät ein. Foto und Rechnung hängst du direkt mit dem Handy an." /> : page === "lager" ? <AreaPage key={page} area={page} sub="Kabel, Filament, Düsen und Ersatzteile" emptyText="Was liegt in deinen Schubladen? Einzelne PC-Teile gehören in die PC-Werkstatt." /> : <Start />;
+    : page === "geraete" ? <AreaPage key={page} area={page} sub="Handys, Monitore, Fernseher, Drucker und alles andere mit Stecker" emptyText="Trage dein erstes Gerät ein. Foto und Rechnung hängst du direkt mit dem Handy an." /> : page === "lager" ? <Stock key={sub} tab={sub} /> : <Start />;
   return <Ctx.Provider value={ctx}><div className="shell">
     <nav className="side" aria-label="Hauptmenü"><div className="brand"><span className="logo"><House size={19} /></span>HausLab</div>{NAV.map(([k, l, I]) => <a key={k} className="nav" href={"#/" + k} aria-current={cur(k)}><I size={19} />{l}</a>)}<a className="nav" style={{ marginTop: "auto" }} href="#/einstellungen" aria-current={cur("einstellungen")}><Gear size={19} />Einstellungen</a></nav>
     <div className="content"><div className="top"><div className="in"><div className="find"><Lens size={18} aria-hidden /><input type="search" aria-label="Alles durchsuchen" placeholder="Gerät, IP, Seriennummer …" value={q} onChange={(e) => setQ(e.target.value)} /></div><a className="ico" style={{ width: 42, height: 42 }} href="#/einstellungen" aria-label="Einstellungen"><Gear size={20} /></a></div></div><main className="page">{view}</main></div>

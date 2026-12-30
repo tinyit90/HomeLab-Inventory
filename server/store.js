@@ -1,6 +1,6 @@
 // Fachregeln: Einträge, Umbauten, Vorlagen, Netze.
 import crypto from "node:crypto";
-import { TYPES, STATUS } from "../shared/catalog.js";
+import { TYPES, STATUS, CONDITIONS, PLANS } from "../shared/catalog.js";
 import { parseCidr, normalizeIp, normalizeMac, inCidr } from "../shared/ip.js";
 import { compareHosts } from "./fritz-merge.js";
 
@@ -50,6 +50,8 @@ export function createStore(db) {
     if (m.status && !Object.hasOwn(STATUS, m.status)) throw new UserError("Unbekannter Status.");
     const price = number(m.price);
     if (m.price != null && m.price !== "" && (price == null || price < 0)) throw new UserError("Preis: Bitte eine Zahl eintragen.");
+    const year = number(m.year), legacy = m.legacy && def.area !== "software" ? 1 : 0;
+    if (m.year != null && m.year !== "" && !(Number.isInteger(year) && year >= 1950 && year <= new Date().getFullYear() + 1)) throw new UserError("Baujahr: Bitte ein Jahr wie 2012 eintragen.");
     const itemId = old?.id || text(m.id, 64) || newId();
 
     let parentId = m.parent_id || null, status = m.status || "aktiv";
@@ -70,6 +72,7 @@ export function createStore(db) {
       room_id: exists("rooms", m.room_id) ? m.room_id : null, parent_id: parentId,
       uplink_id: exists("items", m.uplink_id) ? m.uplink_id : null, uplink_port: text(m.uplink_port),
       bought_at: date(m.bought_at, "Gekauft am"), price, shop: text(m.shop), warranty_until: date(m.warranty_until, "Garantie bis"),
+      legacy, year, condition: Object.hasOwn(CONDITIONS, m.condition ?? "") ? m.condition : null, plan: Object.hasOwn(PLANS, m.plan ?? "") ? m.plan : null,
       url: text(m.url, 2000), notes: text(m.notes, 20000), specs: JSON.stringify(cleanSpecs(m.type, m.specs)),
       created_at: old?.created_at || now(), updated_at: now(),
     };

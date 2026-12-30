@@ -11,6 +11,10 @@ const BOARD_SIZES = ["Mini-ITX", "Micro-ATX", "ATX", "E-ATX"];
 
 export const STATUS = { aktiv: "In Benutzung", lager: "Im Lager", geplant: "Geplant", wunsch: "Wunschteil", defekt: "Defekt", verkauft: "Verkauft / weg" };
 
+// Für alte Hardware ohne Rechnung und Garantie
+export const CONDITIONS = { ok: "Funktioniert", teils: "Funktioniert teilweise", unbekannt: "Nicht getestet", kaputt: "Kaputt" };
+export const PLANS = { behalten: "Behalten", ersatzteile: "Für Ersatzteile", verkaufen: "Verkaufen", verschenken: "Verschenken", entsorgen: "Entsorgen" };
+
 export const AREAS = {
   geraete: "Geräte",
   werkstatt: "PC-Werkstatt",

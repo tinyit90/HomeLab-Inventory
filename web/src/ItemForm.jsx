@@ -1,5 +1,5 @@
 import React, { useId, useState } from "react";
-import { TYPES, STATUS } from "../../shared/catalog.js";
+import { TYPES, STATUS, CONDITIONS, PLANS } from "../../shared/catalog.js";
 import { api, Dialog, Err, Field, ItemPicks, ItemSelect, SaveButtons, TypeIcon, useAction, useApp } from "./ui.jsx";
 
 export function SpecFields({ type, specs, set }) {
@@ -16,7 +16,7 @@ const addYears = (date, n) => { const [y, m, d] = date.split("-").map(Number); c
 
 export function ItemForm({ initial, types, onClose, onSaved }) {
   const { data } = useApp(), { run, err, busy } = useAction(), isNew = !initial.id;
-  const [f, setF] = useState(() => ({ name: "", brand: "", model: "", serial: "", status: "aktiv", bought_at: "", price: "", shop: "", warranty_until: "", url: "", notes: "", room_id: "", parent_id: "", uplink_id: "", uplink_port: "", device_ids: [], ...Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, v ?? ""])), specs: { ...initial.specs } }));
+  const [f, setF] = useState(() => ({ name: "", brand: "", model: "", serial: "", status: "aktiv", bought_at: "", price: "", shop: "", warranty_until: "", url: "", notes: "", room_id: "", parent_id: "", uplink_id: "", uplink_port: "", legacy: 0, year: "", condition: "", plan: "", device_ids: [], ...Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, v ?? ""])), specs: { ...initial.specs } }));
   const set = (k, v) => setF((p) => ({ ...p, [k]: v })), on = (k) => (e) => set(k, e.target.value);
   const def = TYPES[f.type];
 
@@ -42,10 +42,14 @@ export function ItemForm({ initial, types, onClose, onSaved }) {
       </fieldset>
       {def.fields.length > 0 && <fieldset><legend>Technische Daten</legend><SpecFields type={f.type} specs={f.specs} set={(k, v) => setF((p) => ({ ...p, specs: { ...p.specs, [k]: v } }))} /></fieldset>}
       {software && data.items.some((i) => i.type !== "software") && <fieldset><legend>Installiert auf</legend><ItemPicks value={f.device_ids || []} onChange={(v) => set("device_ids", v)} items={others.filter((i) => ["pc", "laptop", "handy", "tablet", "server", "vm"].includes(i.type))} /></fieldset>}
-      <fieldset><legend>Kauf & Garantie</legend>
-        <div className="cols"><Field label="Gekauft am"><input type="date" value={f.bought_at} onChange={on("bought_at")} /></Field><Field label="Preis (€)"><input inputMode="decimal" value={f.price} onChange={on("price")} /></Field><Field label="Händler"><input value={f.shop} onChange={on("shop")} /></Field>
+      <fieldset><legend>{f.legacy ? "Alte Hardware" : "Kauf & Garantie"}</legend>
+        {!software && <label className="row"><input type="checkbox" checked={!!f.legacy} onChange={(e) => set("legacy", e.target.checked ? 1 : 0)} />Alte Hardware ohne Rechnung und Garantie</label>}
+        {f.legacy ? <div className="cols"><Field label="Baujahr (ungefähr)"><input inputMode="numeric" value={f.year} onChange={on("year")} placeholder="z. B. 2012" /></Field>
+          <Field label="Zustand"><select value={f.condition} onChange={on("condition")}><option value="">—</option>{Object.entries(CONDITIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label="Was soll damit passieren?"><select value={f.plan} onChange={on("plan")}><option value="">Noch offen</option>{Object.entries(PLANS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label="Seriennummer"><input className="mono" value={f.serial} onChange={on("serial")} /></Field></div> : <div className="cols"><Field label="Gekauft am"><input type="date" value={f.bought_at} onChange={on("bought_at")} /></Field><Field label="Preis (€)"><input inputMode="decimal" value={f.price} onChange={on("price")} /></Field><Field label="Händler"><input value={f.shop} onChange={on("shop")} /></Field>
           {!software && <div className="field"><Field label="Garantie bis"><input type="date" value={f.warranty_until} onChange={on("warranty_until")} /></Field>{f.bought_at && <div className="row" style={{ gap: 6 }}>{[2, 3, 5].map((n) => <button type="button" key={n} className="btn sm bare" onClick={() => set("warranty_until", addYears(f.bought_at, n))}>{n} Jahre</button>)}</div>}</div>}
-          {!software && <Field label="Seriennummer"><input className="mono" value={f.serial} onChange={on("serial")} /></Field>}</div>
+          {!software && <Field label="Seriennummer"><input className="mono" value={f.serial} onChange={on("serial")} /></Field>}</div>}
       </fieldset>
       {!software && <details open={!!(f.room_id || f.parent_id || f.uplink_id)}><summary>Ort & Verbindung</summary><div className="cols">
         <Field label="Raum"><select value={f.room_id} onChange={on("room_id")}><option value="">—</option>{data.sites.map((s) => <optgroup key={s.id} label={s.name}>{data.rooms.filter((r) => r.site_id === s.id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>)}</select></Field>

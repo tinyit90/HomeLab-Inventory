@@ -29,6 +29,12 @@ CREATE TABLE docs (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL 
 -- Dokument oder Programm (source) gehört zu einem Eintrag
 CREATE TABLE links (source TEXT NOT NULL, item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE, PRIMARY KEY (source, item_id));
 CREATE TABLE files (id TEXT PRIMARY KEY, item_id TEXT REFERENCES items(id) ON DELETE CASCADE, doc_id TEXT REFERENCES docs(id) ON DELETE CASCADE, name TEXT NOT NULL, mime TEXT, size INTEGER NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL);
+`, `
+-- Alte Hardware ohne Rechnung und Garantie
+ALTER TABLE items ADD COLUMN legacy INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE items ADD COLUMN year INTEGER;
+ALTER TABLE items ADD COLUMN condition TEXT;
+ALTER TABLE items ADD COLUMN plan TEXT;
 `];
 
 export function openDb(dir) {
