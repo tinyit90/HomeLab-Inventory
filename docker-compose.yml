@@ -23,5 +23,7 @@ services:
       db:
         condition: service_healthy
     env_file: .env
+    volumes:
+      - ./exports:/exports
     ports:
       - "3000:3000"

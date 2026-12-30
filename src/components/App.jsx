@@ -6,91 +6,22 @@ import {
   Shield, Settings, LogOut, Plus, Search, Trash2, Pencil, X, Eye, EyeOff,
   AlertTriangle, Bell, CircleDollarSign, Cpu, Server, Users, Tag, ScanLine,
   ExternalLink, Box, Layers, Check, ChevronRight,
-  Wrench, Boxes as BoxesIcon, ShieldCheck, Network,
+  Wrench, Boxes as BoxesIcon, ShieldCheck, Network, House, BookOpen, Download,
 } from "lucide-react";
+import { uid, eur, daysUntil, ICONS, roleLabel, Modal, Field, G2, BrandBadge, Empty, PwField, CredPeek, SectionHead, RowActions, SearchBar, CopyText, ErrorNote, FormButtons, useSaver, ipSort, placeName } from "./ui";
+import NetworkView from "./NetworkView";
+import PlacesView from "./PlacesView";
+import GuidesView from "./GuidesView";
+import DeviceView from "./DeviceView";
+import SearchView from "./SearchView";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
-
-/* ---------- Helfer ---------- */
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const eur = (n) => (Number(n) || 0).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
-const daysUntil = (iso) => { if (!iso) return null; return Math.ceil((new Date(iso) - new Date()) / 86400000); };
-const ICONS = { pc: Cpu, printer: Printer, peripherie: MonitorSmartphone, tv: MonitorSmartphone, network: Network, smarthome: Boxes, camera: ScanLine, phone: MonitorSmartphone, box: Box };
-const roleLabel = (r) => ({ admin: "Administrator", standard: "Standard-Benutzer", guest: "Gast (nur Lesen)" }[r] || r);
-
-/* ---------- UI-Bausteine ---------- */
-function Modal({ title, onClose, children, wide }) {
-  return (
-    <div className="overlay screen-only" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" style={wide ? { maxWidth: 720 } : {}}>
-        <div className="row" style={{ justifyContent: "space-between", padding: "16px 20px", borderBottom: "1px solid var(--bd)" }}>
-          <h2 style={{ fontSize: 18 }}>{title}</h2>
-          <button className="btn-ghost" onClick={onClose} style={{ padding: 6, borderRadius: 8 }}><X size={18} /></button>
-        </div>
-        <div className="scroll" style={{ padding: 20, maxHeight: "70vh", overflow: "auto" }}>{children}</div>
-      </div>
-    </div>
-  );
-}
-const Field = ({ label, children }) => (<div><label>{label}</label>{children}</div>);
-const G2 = ({ children }) => <div className="grid" style={{ gridTemplateColumns: "1fr 1fr" }}>{children}</div>;
-function BrandBadge({ brand, brands }) {
-  const b = brands.find((x) => x.n === brand);
-  if (!brand) return <span style={{ color: "var(--dim)" }}>—</span>;
-  return <span className="brandbadge" style={{ background: b?.c || "#2a3744", color: b?.t || "#fff" }}>{brand}</span>;
-}
-function Empty({ icon: Ico, text, hint }) {
-  return (
-    <div style={{ textAlign: "center", padding: "54px 20px", color: "var(--mut)" }}>
-      <Ico size={40} style={{ opacity: .35, marginBottom: 12 }} />
-      <div style={{ fontWeight: 700, color: "var(--tx)" }}>{text}</div>
-      {hint && <div style={{ fontSize: 12.5, marginTop: 5 }}>{hint}</div>}
-    </div>
-  );
-}
-function PwField({ value, onChange, placeholder }) {
-  const [show, setShow] = useState(false);
-  return (
-    <div style={{ position: "relative" }}>
-      <input type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} style={{ paddingRight: 38 }} />
-      <button type="button" className="btn-ghost" onClick={() => setShow(!show)} style={{ position: "absolute", right: 4, top: 4, padding: 6, borderRadius: 8 }}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button>
-    </div>
-  );
-}
-function CredPeek({ user, pass }) {
-  const [s, setS] = useState(false);
-  return <button className="chip" style={{ color: "var(--acc2)", borderColor: "var(--acc2)" }} onClick={() => setS(!s)}>{s ? <EyeOff size={11} /> : <Eye size={11} />}{s ? `${user} / ${pass}` : user}</button>;
-}
-function SectionHead({ title, sub, icon, action }) {
-  return (
-    <div className="row" style={{ justifyContent: "space-between", marginBottom: 18, flexWrap: "wrap", gap: 12 }}>
-      <div className="row" style={{ gap: 12 }}>
-        {icon && <div style={{ width: 46, height: 46, borderRadius: 13, background: "var(--bg3)", border: "1px solid var(--bd)", display: "grid", placeItems: "center" }}>{icon}</div>}
-        <div><h1 style={{ fontSize: 24 }}>{title}</h1><div style={{ color: "var(--mut)", fontSize: 13 }} dangerouslySetInnerHTML={{ __html: sub }} /></div>
-      </div>
-      {action}
-    </div>
-  );
-}
-function RowActions({ onEdit, onDel }) {
-  return <div className="row" style={{ gap: 2, justifyContent: "flex-end" }}>
-    <button className="btn-ghost" style={{ padding: 7, borderRadius: 8 }} onClick={onEdit}><Pencil size={15} /></button>
-    <button className="btn-dng" style={{ padding: 7, borderRadius: 8 }} onClick={() => { if (confirm("Wirklich löschen?")) onDel(); }}><Trash2 size={15} /></button>
-  </div>;
-}
-function SearchBar({ q, setQ, placeholder }) {
-  return <div style={{ position: "relative", marginBottom: 14, maxWidth: 360 }}>
-    <Search size={15} style={{ position: "absolute", left: 11, top: 11, color: "var(--dim)" }} />
-    <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} style={{ paddingLeft: 34 }} />
-  </div>;
-}
 
 /* ---------- AUTH ---------- */
 function Auth() {
-  const [hasUsers, setHasUsers] = useState(true);
   const [mode, setMode] = useState("login");
   const [u, setU] = useState(""); const [p, setP] = useState(""); const [name, setName] = useState("");
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  useEffect(() => { fetch("/api/setup").then((r) => r.json()).then((d) => { setHasUsers(d.hasUsers); setMode(d.hasUsers ? "login" : "register"); }).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/setup").then((r) => r.json()).then((d) => { setMode(d.hasUsers ? "login" : "register"); }).catch(() => {}); }, []);
   const submit = async () => {
     setErr(""); setBusy(true);
     try {
@@ -111,14 +42,14 @@ function Auth() {
           <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--acc)", display: "grid", placeItems: "center" }}><Boxes size={24} color="#1a1206" /></div>
           <div><h1 style={{ fontSize: 21 }}>HausLab</h1><div style={{ fontSize: 12, color: "var(--mut)" }}>Inventar &amp; Lizenz-Zentrale</div></div>
         </div>
-        <p style={{ color: "var(--mut)", fontSize: 13, margin: "14px 0 22px" }}>{mode === "register" ? (hasUsers ? "Neues Konto anlegen." : "Erstes Konto wird automatisch Administrator.") : "Willkommen zurück. Bitte anmelden."}</p>
+        <p style={{ color: "var(--mut)", fontSize: 13, margin: "14px 0 22px" }}>{mode === "register" ? "Lege dein Konto an. Du wirst Administrator." : "Willkommen zurück. Bitte anmelden."}</p>
         <div className="grid">
           {mode === "register" && <Field label="Anzeigename (optional)"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Christina" /></Field>}
           <Field label="Benutzername"><input value={u} onChange={(e) => setU(e.target.value)} placeholder="benutzer" onKeyDown={(e) => e.key === "Enter" && submit()} /></Field>
           <Field label="Passwort"><PwField value={p} onChange={setP} placeholder="••••••••" /></Field>
           {err && <div className="chip" style={{ color: "var(--dng)", borderColor: "var(--dng)", alignSelf: "start" }}><AlertTriangle size={13} />{err}</div>}
           <button className="btn btn-acc" style={{ justifyContent: "center", marginTop: 4 }} onClick={submit} disabled={busy}>{busy ? "Bitte warten…" : mode === "register" ? "Konto erstellen" : "Anmelden"}</button>
-          <button className="btn-ghost" style={{ fontSize: 12.5, padding: 6 }} onClick={() => { setMode(mode === "login" ? "register" : "login"); setErr(""); }}>{mode === "login" ? "Noch kein Konto? Registrieren" : "Schon ein Konto? Anmelden"}</button>
+          {mode === "login" && <div style={{ fontSize: 12.5, color: "var(--mut)", textAlign: "center" }}>Neue Konten legt der Administrator an.</div>}
         </div>
       </div>
     </div>
@@ -143,13 +74,14 @@ function Dashboard({ db, me, go }) {
     <div className="fade">
       <SectionHead title="Dashboard" sub={`Hallo ${me.name} · ${roleLabel(me.role)}`} />
       <div className="row" style={{ flexWrap: "wrap", gap: 14, marginBottom: 18 }}>
+        {stat(<Network size={15} color="var(--acc2)" />, "IP-Adressen", db.addresses.filter((a) => a.ip).length, `in ${db.networks.length} ${db.networks.length === 1 ? "Netz" : "Netzen"}`)}
         {stat(<CircleDollarSign size={15} color="var(--acc)" />, "Gesamtwert Inventar", eur(totalValue), `${db.devices.length} Geräte erfasst`)}
         {stat(<KeyRound size={15} color="var(--acc2)" />, "Lizenzen & Abos", db.licenses.length, `${db.licenses.filter((l) => l.type === "abo").length} Abos`)}
         {stat(<Layers size={15} color="#4ade80" />, "Filament-Rollen", db.filament.length, `${db.nozzles.length} Düsen im Lager`)}
         {stat(<Cable size={15} color="#f472b6" />, "Kabel verwaltet", db.lanCables.length + db.videoCables.length, `${db.lanCables.length} LAN · ${db.videoCables.length} Video`)}
       </div>
       {(warranties.length > 0 || renewals.length > 0) && (
-        <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", marginBottom: 18 }}>
+        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", marginBottom: 18 }}>
           <div className="card" style={{ padding: 16 }}>
             <div className="row" style={{ color: "var(--warn)", fontWeight: 800, marginBottom: 10 }}><AlertTriangle size={16} />Garantie läuft bald ab</div>
             {warranties.length === 0 ? <div style={{ color: "var(--mut)", fontSize: 13 }}>Keine Garantien in den nächsten 60 Tagen.</div> : warranties.slice(0, 5).map(({ d, days }) => (
@@ -208,20 +140,33 @@ const SpecialTile = ({ color, Ico, n, label, onClick }) => (
 );
 
 /* ---------- GERÄTE ---------- */
-function DeviceForm({ db, cat, initial, owners, onSave, onClose }) {
-  const blank = { id: uid(), categoryId: cat.id, name: "", brand: "", serial: "", purchaseDate: "", price: "", owner: "", warrantyUntil: "", retailer: "", ip: "", image: "", specs: {}, fields: {} };
-  const [f, setF] = useState(initial ? { ...blank, ...initial, specs: { ...initial.specs }, fields: { ...initial.fields } } : blank);
+const noNulls = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v ?? ""]));
+export function DeviceForm({ db, api, cat: startCat, initial, owners, onDone, onClose }) {
+  const blank = { id: uid(), categoryId: startCat.id, name: "", brand: "", serial: "", purchaseDate: "", price: "", owner: "", warrantyUntil: "", retailer: "", ip: "", image: "", notes: "", roomId: "", hostId: "", uplinkId: "", uplinkPort: "", specs: {}, fields: {} };
+  const [f, setF] = useState(initial ? { ...blank, ...noNulls(initial), specs: { ...initial.specs }, fields: { ...initial.fields } } : blank);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
+  const cat = db.categories.find((c) => c.id === f.categoryId) || startCat;
+  const { save, err, busy } = useSaver(api, "devices", onDone);
+  const others = db.devices.filter((d) => d.id !== f.id).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const setSpec = (k, v) => setF((p) => ({ ...p, specs: { ...p.specs, [k]: v } }));
   const setCustom = (k, v) => setF((p) => ({ ...p, fields: { ...p.fields, [k]: v } }));
   return (
-    <Modal title={(initial ? "Gerät bearbeiten" : "Gerät hinzufügen") + " · " + cat.name} onClose={onClose} wide>
+    <Modal title={(initial ? "Gerät bearbeiten" : "Gerät hinzufügen")} onClose={onClose} wide>
       <div className="grid">
-        <Field label="Bezeichnung *"><input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="z. B. Wohnzimmer-PC" /></Field>
+        <G2><Field label="Bezeichnung *"><input autoFocus value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="z. B. Wohnzimmer-PC" /></Field><Field label="Kategorie"><select value={f.categoryId} onChange={(e) => set("categoryId", e.target.value)}>{db.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field></G2>
+        <div className="card" style={{ padding: 14, background: "var(--bg3)" }}>
+          <div className="row" style={{ color: "var(--acc2)", fontWeight: 800, marginBottom: 10 }}><Network size={15} />Standort &amp; Verknüpfungen</div>
+          <G2>
+            <Field label="Wohnung & Raum"><select value={f.roomId} onChange={(e) => set("roomId", e.target.value)}><option value="">— kein Raum —</option>{db.sites.map((s) => <optgroup key={s.id} label={s.name}>{db.rooms.filter((r) => r.siteId === s.id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>)}</select></Field>
+            <Field label="Läuft auf (bei VMs & Containern)"><select value={f.hostId} onChange={(e) => set("hostId", e.target.value)}><option value="">—</option>{others.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
+            <Field label="Angeschlossen an"><select value={f.uplinkId} onChange={(e) => set("uplinkId", e.target.value)}><option value="">—</option>{others.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
+            <Field label="Port / Verbindung"><input value={f.uplinkPort} onChange={(e) => set("uplinkPort", e.target.value)} placeholder="z. B. Port 8 oder WLAN" /></Field>
+          </G2>
+        </div>
         <G2><Field label="Hersteller"><select value={f.brand} onChange={(e) => set("brand", e.target.value)}><option value="">— wählen —</option>{db.brands.map((b) => <option key={b.n} value={b.n}>{b.n}</option>)}</select></Field><Field label="Seriennummer"><input className="mono" value={f.serial} onChange={(e) => set("serial", e.target.value)} /></Field></G2>
         <G2><Field label="Kaufdatum"><input type="date" value={f.purchaseDate} onChange={(e) => set("purchaseDate", e.target.value)} /></Field><Field label="Kaufpreis (€)"><input type="number" step="0.01" value={f.price} onChange={(e) => set("price", e.target.value)} placeholder="0.00" /></Field></G2>
         <G2><Field label="Besitzer"><select value={f.owner} onChange={(e) => set("owner", e.target.value)}><option value="">— wählen —</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field><Field label="Garantie bis"><input type="date" value={f.warrantyUntil} onChange={(e) => set("warrantyUntil", e.target.value)} /></Field></G2>
-        <G2><Field label="Händler"><input value={f.retailer} onChange={(e) => set("retailer", e.target.value)} placeholder="z. B. Amazon, Mindfactory" /></Field><Field label="IP-Adresse / URL (anklickbar)"><input className="mono" value={f.ip} onChange={(e) => set("ip", e.target.value)} placeholder="192.168.1.10" /></Field></G2>
+        <G2><Field label="Händler"><input value={f.retailer} onChange={(e) => set("retailer", e.target.value)} placeholder="z. B. Amazon, Mindfactory" /></Field><Field label="Weboberfläche (Link)"><input className="mono" value={f.ip} onChange={(e) => set("ip", e.target.value)} placeholder="https://192.168.178.10:8006" /></Field></G2>
         <Field label="Bild-URL (optional)"><input value={f.image} onChange={(e) => set("image", e.target.value)} placeholder="https://…" /></Field>
         {cat.pc && (
           <div className="card" style={{ padding: 14, background: "var(--bg3)" }}>
@@ -239,20 +184,19 @@ function DeviceForm({ db, cat, initial, owners, onSave, onClose }) {
             <div className="grid">{cat.custom.map((cf) => (<Field key={cf} label={cf}><input value={f.fields[cf] || ""} onChange={(e) => setCustom(cf, e.target.value)} /></Field>))}</div>
           </div>
         )}
-        <div className="row" style={{ justifyContent: "flex-end", gap: 10, marginTop: 4 }}>
-          <button className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
-          <button className="btn btn-acc" onClick={() => f.name.trim() && onSave(f)}><Check size={15} />Speichern</button>
-        </div>
+        <Field label="Notizen"><textarea rows={3} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
+        <ErrorNote>{err}</ErrorNote>
+        <FormButtons onClose={onClose} onSave={() => save(f)} busy={busy} />
       </div>
     </Modal>
   );
 }
-function CategoryView({ db, api, cat, canEdit, owners }) {
+function CategoryView({ db, api, cat, canEdit, owners, go }) {
   const [q, setQ] = useState(""); const [edit, setEdit] = useState(null); const [open, setOpen] = useState(false);
-  const list = db.devices.filter((d) => d.categoryId === cat.id).filter((d) => !q || [d.name, d.brand, d.serial, d.retailer].join(" ").toLowerCase().includes(q.toLowerCase()));
+  const list = db.devices.filter((d) => d.categoryId === cat.id).filter((d) => !q || [d.name, d.brand, d.serial, d.retailer, placeName(db, d.roomId), ...db.addresses.filter((a) => a.deviceId === d.id).flatMap((a) => [a.ip, a.mac])].join(" ").toLowerCase().includes(q.toLowerCase()));
   const ownerName = (id) => owners.find((o) => o.id === id)?.name || "—";
-  const save = async (dev) => { await api.upsert("devices", dev); await api.refresh(); setOpen(false); setEdit(null); };
   const del = async (id) => { await api.remove("devices", id); await api.refresh(); };
+  const addr = (d) => db.addresses.filter((a) => a.deviceId === d.id && a.ip).sort(ipSort);
   const Ico = ICONS[cat.icon] || Box;
   return (
     <div className="fade">
@@ -261,21 +205,21 @@ function CategoryView({ db, api, cat, canEdit, owners }) {
       <div className="card scroll" style={{ overflow: "auto" }}>
         {list.length === 0 ? <Empty icon={Ico} text="Noch keine Geräte" hint={canEdit ? "Lege oben dein erstes Gerät an." : "Nur-Lese-Zugriff."} /> : (
           <table>
-            <thead><tr><th>Gerät</th><th>Hersteller</th><th>Besitzer</th><th>Garantie</th><th>Preis</th><th>Netzwerk</th>{canEdit && <th></th>}</tr></thead>
+            <thead><tr><th>Gerät</th><th>IP-Adresse</th><th>Standort</th><th>Hersteller</th><th>Besitzer</th><th>Garantie</th>{canEdit && <th></th>}</tr></thead>
             <tbody>{list.map((d) => { const wd = daysUntil(d.warrantyUntil); return (
               <tr key={d.id}>
-                <td><div style={{ fontWeight: 700 }}>{d.name}</div>{cat.pc && d.specs?.cpu && <div className="mono" style={{ fontSize: 11, color: "var(--mut)" }}>{[d.specs.cpu, d.specs.gpu].filter(Boolean).join(" · ")}</div>}{d.serial && <div className="mono" style={{ fontSize: 11, color: "var(--dim)" }}>SN {d.serial}</div>}</td>
+                <td><button className="link" onClick={() => go({ view: "device", id: d.id })}>{d.name}</button>{cat.pc && d.specs?.cpu && <div className="mono" style={{ fontSize: 11, color: "var(--mut)" }}>{[d.specs.cpu, d.specs.gpu].filter(Boolean).join(" · ")}</div>}{d.serial && <div className="mono" style={{ fontSize: 11, color: "var(--dim)" }}>SN {d.serial}</div>}</td>
+                <td>{addr(d).length ? addr(d).map((a) => <div key={a.id}><CopyText text={a.ip} /></div>) : <span style={{ color: "var(--dim)" }}>—</span>}</td>
+                <td>{placeName(db, d.roomId) || <span style={{ color: "var(--dim)" }}>—</span>}</td>
                 <td><BrandBadge brand={d.brand} brands={db.brands} /></td>
                 <td>{ownerName(d.owner)}</td>
                 <td>{d.warrantyUntil ? <span className="chip" style={{ color: wd < 0 ? "var(--dim)" : wd < 60 ? "var(--warn)" : "var(--ok)", borderColor: "currentColor" }}>{wd < 0 ? "abgelaufen" : `${wd} T.`}</span> : <span style={{ color: "var(--dim)" }}>—</span>}</td>
-                <td className="mono">{d.price ? eur(d.price) : "—"}</td>
-                <td>{d.ip ? <a href={d.ip.startsWith("http") ? d.ip : "http://" + d.ip} target="_blank" rel="noreferrer" className="chip" style={{ color: "var(--acc2)", borderColor: "var(--acc2)" }}><ExternalLink size={12} />{d.ip}</a> : <span style={{ color: "var(--dim)" }}>—</span>}</td>
                 {canEdit && <td><RowActions onEdit={() => { setEdit(d); setOpen(true); }} onDel={() => del(d.id)} /></td>}
               </tr>); })}</tbody>
           </table>
         )}
       </div>
-      {open && <DeviceForm db={db} cat={cat} initial={edit} owners={owners} onSave={save} onClose={() => { setOpen(false); setEdit(null); }} />}
+      {open && <DeviceForm db={db} api={api} cat={cat} initial={edit} owners={owners} onDone={() => { setOpen(false); setEdit(null); }} onClose={() => { setOpen(false); setEdit(null); }} />}
     </div>
   );
 }
@@ -303,7 +247,7 @@ function LicenseView({ db, api, canEdit, owners }) {
                 <td><span className="chip" style={{ color: l.type === "abo" ? "var(--acc2)" : "var(--ok)", borderColor: "currentColor" }}>{l.type === "abo" ? "Abo" : "Lifetime"}</span></td>
                 <td className="mono">{l.cost ? eur(l.cost) + (l.type === "abo" ? (l.interval === "yearly" ? "/J" : "/M") : "") : "—"}</td>
                 <td>{l.type === "abo" && l.renewalDate ? <span className="chip" style={{ color: rd != null && rd < 14 ? "var(--dng)" : "var(--mut)", borderColor: "currentColor" }}>{l.reminder ? <Bell size={11} /> : null}{rd != null ? `${rd} T.` : l.renewalDate}</span> : <span style={{ color: "var(--dim)" }}>—</span>}</td>
-                <td>{l.loginUser ? <CredPeek user={l.loginUser} pass={l.loginPass} /> : <span style={{ color: "var(--dim)" }}>—</span>}</td>
+                <td>{l.locked && l.loginUser ? <span className="chip">{l.loginUser}</span> : l.loginUser ? <CredPeek user={l.loginUser} pass={l.loginPass} /> : <span style={{ color: "var(--dim)" }}>—</span>}</td>
                 {canEdit && <td><RowActions onEdit={() => { setEdit(l); setOpen(true); }} onDel={() => del(l.id)} /></td>}
               </tr>); })}</tbody>
           </table>
@@ -315,16 +259,16 @@ function LicenseView({ db, api, canEdit, owners }) {
 }
 function LicenseForm({ initial, owners, onSave, onClose }) {
   const blank = { id: uid(), name: "", key: "", owner: "", loginUser: "", loginPass: "", type: "abo", cost: "", interval: "monthly", renewalDate: "", cancelPeriod: "", reminder: true, notes: "" };
-  const [f, setF] = useState(initial ? { ...blank, ...initial } : blank);
+  const [f, setF] = useState(initial ? { ...blank, ...noNulls(initial) } : blank);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   return (
     <Modal title={initial ? "Lizenz bearbeiten" : "Lizenz hinzufügen"} onClose={onClose} wide>
       <div className="grid">
-        <G2><Field label="Software-Name *"><input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="z. B. Microsoft 365" /></Field><Field label="Lizenzschlüssel"><input className="mono" value={f.key} onChange={(e) => set("key", e.target.value)} placeholder="XXXX-XXXX-…" /></Field></G2>
+        <G2><Field label="Software-Name *"><input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="z. B. Microsoft 365" /></Field><Field label="Lizenzschlüssel"><input className="mono" disabled={f.locked} value={f.key} onChange={(e) => set("key", e.target.value)} placeholder="XXXX-XXXX-…" /></Field></G2>
         <G2><Field label="Besitzer"><select value={f.owner} onChange={(e) => set("owner", e.target.value)}><option value="">— wählen —</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></Field><Field label="Typ"><select value={f.type} onChange={(e) => set("type", e.target.value)}><option value="abo">Abo</option><option value="lifetime">Lebenslange Kauflizenz</option></select></Field></G2>
         <div className="card" style={{ padding: 14, background: "var(--bg3)" }}>
           <div className="row" style={{ color: "var(--mut)", fontWeight: 700, marginBottom: 10, fontSize: 12 }}><Shield size={14} />Anmeldedaten (optional)</div>
-          <G2><Field label="Benutzer / E-Mail"><input value={f.loginUser} onChange={(e) => set("loginUser", e.target.value)} /></Field><Field label="Passwort"><PwField value={f.loginPass} onChange={(v) => set("loginPass", v)} /></Field></G2>
+          <G2><Field label="Benutzer / E-Mail"><input value={f.loginUser} onChange={(e) => set("loginUser", e.target.value)} /></Field><Field label={f.locked ? "Passwort (nur für Besitzer & Admin)" : "Passwort"}><PwField value={f.loginPass} onChange={(v) => set("loginPass", v)} /></Field></G2>
         </div>
         <G2><Field label={f.type === "abo" ? "Kosten" : "Einmalpreis (€)"}><input type="number" step="0.01" value={f.cost} onChange={(e) => set("cost", e.target.value)} /></Field>{f.type === "abo" ? <Field label="Intervall"><select value={f.interval} onChange={(e) => set("interval", e.target.value)}><option value="monthly">monatlich</option><option value="yearly">jährlich</option></select></Field> : <div />}</G2>
         {f.type === "abo" && (<>
@@ -587,7 +531,7 @@ function Admin({ db, api, me }) {
   const [tab, setTab] = useState("cats");
   return (
     <div className="fade">
-      <SectionHead title="Admin-Zentrale" sub="Kategorien, Marken &amp; Benutzer verwalten" icon={<Settings size={22} color="var(--acc)" />} />
+      <SectionHead title="Admin-Zentrale" sub="Kategorien, Marken &amp; Benutzer verwalten" icon={<Settings size={22} color="var(--acc)" />} action={<a className="btn" href="/api/export"><Download size={15} />Notfall-Export</a>} />
       <div className="row" style={{ gap: 8, marginBottom: 16 }}>
         <button className={"btn" + (tab === "cats" ? " btn-acc" : "")} onClick={() => setTab("cats")}><LayoutGrid size={15} />Kategorien</button>
         <button className={"btn" + (tab === "brands" ? " btn-acc" : "")} onClick={() => setTab("brands")}><Tag size={15} />Marken</button>
@@ -663,7 +607,10 @@ function AdminBrands({ db, api }) {
 function AdminUsers({ db, api, me }) {
   const setRole = async (id, role) => { await api.setRole(id, role); await api.refresh(); };
   const del = async (id) => { if (id === me.id) return; if (!confirm("Benutzer löschen?")) return; await api.delUser(id); await api.refresh(); };
-  return (
+  const [open, setOpen] = useState(false);
+  return (<>
+    <div className="row" style={{ justifyContent: "flex-end", marginBottom: 12 }}><button className="btn btn-acc" onClick={() => setOpen(true)}><Plus size={15} />Benutzer anlegen</button></div>
+    {open && <NewUser api={api} onClose={() => setOpen(false)} />}
     <div className="card scroll" style={{ overflow: "auto" }}>
       <table>
         <thead><tr><th>Benutzer</th><th>Rolle</th><th>Passwörter</th><th>Erstellt</th><th></th></tr></thead>
@@ -677,6 +624,29 @@ function AdminUsers({ db, api, me }) {
           </tr>))}</tbody>
       </table>
     </div>
+  </>);
+}
+function NewUser({ api, onClose }) {
+  const [f, setF] = useState({ name: "", username: "", password: "" }); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
+  const save = async () => {
+    setErr(""); setBusy(true);
+    try {
+      const r = await fetch("/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+      if (!r.ok) { setErr((await r.json()).error); return; }
+      await api.refresh(); onClose();
+    } catch { setErr("Server nicht erreichbar."); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title="Benutzer anlegen" onClose={onClose}>
+      <div className="grid">
+        <Field label="Anzeigename"><input value={f.name} onChange={(e) => set("name", e.target.value)} /></Field>
+        <Field label="Benutzername *"><input value={f.username} onChange={(e) => set("username", e.target.value)} /></Field>
+        <Field label="Passwort * (mindestens 8 Zeichen)"><PwField value={f.password} onChange={(v) => set("password", v)} /></Field>
+        <ErrorNote>{err}</ErrorNote>
+        <FormButtons onClose={onClose} onSave={save} busy={busy} />
+      </div>
+    </Modal>
   );
 }
 
@@ -727,6 +697,8 @@ function Inventory({ db, go }) {
 function Shell({ me }) {
   const [db, setDb] = useState(null);
   const [nav, setNav] = useState({ view: "dashboard" });
+  const [q, setQ] = useState("");
+  const go = useCallback((n) => { setQ(""); setNav(n); window.scrollTo(0, 0); }, []);
   const [print, setPrint] = useState(null);
   const [err, setErr] = useState("");
 
@@ -753,30 +725,39 @@ function Shell({ me }) {
   const owners = db.users;
   const NAV = [
     { id: "dashboard", label: "Dashboard", icon: LayoutGrid },
+    { id: "network", label: "Netzwerk & IPs", icon: Network },
     { id: "inventory", label: "Geräte-Inventar", icon: Boxes },
+    { id: "places", label: "Wohnungen & Räume", icon: House },
+    { id: "guides", label: "Anleitungen", icon: BookOpen },
     { id: "licenses", label: "Lizenz- & Abo-Manager", icon: KeyRound },
     { id: "studio", label: "3D-Druck Studio", icon: BoxesIcon },
     { id: "lan", label: "LAN-Kabel", icon: Cable },
     { id: "video", label: "HDMI / DisplayPort", icon: MonitorSmartphone },
     { id: "passwords", label: "Passwort-Tresor", icon: ShieldCheck },
   ];
+  const device = nav.view === "device" ? db.devices.find((d) => d.id === nav.id) : null;
+  const common = { db, api, canEdit, go };
   const cat = nav.view === "category" ? db.categories.find((c) => c.id === nav.catId) : null;
 
   return (
     <>
       <PrintRoot print={print} />
-      <div className="screen-only" style={{ position: "relative", zIndex: 1, display: "flex", minHeight: "100vh" }}>
-        <aside style={{ width: 246, borderRight: "1px solid var(--bd)", padding: 18, position: "sticky", top: 0, height: "100vh", display: "flex", flexDirection: "column", background: "var(--bg2)" }}>
+      <div className="screen-only shell">
+        <aside className="side">
           <div className="row" style={{ gap: 11, marginBottom: 22 }}>
             <div style={{ width: 38, height: 38, borderRadius: 11, background: "var(--acc)", display: "grid", placeItems: "center" }}><Boxes size={21} color="#1a1206" /></div>
             <div><div style={{ fontFamily: "var(--disp)", fontWeight: 800, fontSize: 17 }}>HausLab</div><div style={{ fontSize: 10.5, color: "var(--mut)" }}>Inventar-Zentrale</div></div>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1 }}>
-            {NAV.map((n) => { const active = nav.view === n.id || (n.id === "inventory" && nav.view === "category"); return (
-              <div key={n.id} className={"navitem" + (active ? " on" : "")} onClick={() => setNav({ view: n.id })}><n.icon size={17} />{n.label}<span className="navdot" /></div>); })}
-            {me.role === "admin" && (
-              <div className={"navitem" + (nav.view === "admin" ? " on" : "")} onClick={() => setNav({ view: "admin" })} style={{ marginTop: 8, borderTop: "1px solid var(--bd)", paddingTop: 13, borderRadius: 0 }}><Settings size={17} />Admin-Zentrale<span className="navdot" /></div>)}
+          <div style={{ position: "relative", marginBottom: 12 }}>
+            <Search size={15} style={{ position: "absolute", left: 11, top: 11, color: "var(--dim)" }} />
+            <input aria-label="Alles durchsuchen" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, IP, MAC …" style={{ paddingLeft: 34 }} />
           </div>
+          <nav className="nav scroll">
+            {NAV.map((n) => { const active = nav.view === n.id || (n.id === "inventory" && ["category", "device"].includes(nav.view)); return (
+              <div key={n.id} className={"navitem" + (active ? " on" : "")} onClick={() => go({ view: n.id })}><n.icon size={17} />{n.label}<span className="navdot" /></div>); })}
+            {me.role === "admin" && (
+              <div className={"navitem" + (nav.view === "admin" ? " on" : "")} onClick={() => go({ view: "admin" })} ><Settings size={17} />Admin-Zentrale<span className="navdot" /></div>)}
+          </nav>
           <div className="card" style={{ padding: 11, marginTop: 12 }}>
             <div className="row" style={{ justifyContent: "space-between" }}>
               <div style={{ overflow: "hidden" }}>
@@ -787,16 +768,22 @@ function Shell({ me }) {
             </div>
           </div>
         </aside>
-        <main className="scroll" style={{ flex: 1, padding: "26px 30px", maxWidth: 1180, overflow: "auto" }}>
-          {nav.view === "dashboard" && <Dashboard db={db} me={me} go={setNav} />}
-          {nav.view === "inventory" && <Inventory db={db} go={setNav} />}
-          {nav.view === "category" && cat && <CategoryView db={db} api={api} cat={cat} canEdit={canEdit} owners={owners} />}
+        <main className="main">
+          {q.trim() ? <SearchView db={db} q={q} go={go} /> : <>
+          {nav.view === "dashboard" && <Dashboard db={db} me={me} go={go} />}
+          {nav.view === "inventory" && <Inventory db={db} go={go} />}
+          {nav.view === "category" && cat && <CategoryView db={db} api={api} cat={cat} canEdit={canEdit} owners={owners} go={go} />}
           {nav.view === "licenses" && <LicenseView db={db} api={api} canEdit={canEdit} owners={owners} />}
           {nav.view === "studio" && <Studio db={db} api={api} canEdit={canEdit} />}
           {nav.view === "lan" && <CableView db={db} api={api} kind="lan" canEdit={canEdit} />}
           {nav.view === "video" && <CableView db={db} api={api} kind="video" canEdit={canEdit} />}
           {nav.view === "passwords" && <Passwords db={db} api={api} me={me} setPrint={setPrint} />}
           {nav.view === "admin" && me.role === "admin" && <Admin db={db} api={api} me={me} />}
+          {nav.view === "network" && <NetworkView {...common} me={me} startId={nav.id} />}
+          {nav.view === "places" && <PlacesView {...common} />}
+          {nav.view === "guides" && <GuidesView key={nav.id || "all"} {...common} startId={nav.id} />}
+          {device && <DeviceView key={device.id} {...common} device={device} owners={owners} DeviceForm={DeviceForm} />}
+          </>}
         </main>
       </div>
     </>

@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
@@ -11,16 +12,24 @@
     "db:seed": "node prisma/seed.js"
   },
   "dependencies": {
-    "next": "14.2.15",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
-    "next-auth": "4.24.8",
-    "@prisma/client": "5.20.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "bcryptjs": "2.4.3",
-    "lucide-react": "0.453.0",
-    "recharts": "2.12.7"
+    "lucide-react": "0.577.0",
+    "next": "16.5.3",
+    "next-auth": "4.24.15",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "recharts": "2.15.4",
+    "remark-gfm": "4.0.1"
   },
   "devDependencies": {
-    "prisma": "5.20.0"
+    "prisma": "7.10.1"
+  },
+  "overrides": {
+    "effect": "^3.22.1",
+    "postcss": "^8.5.23",
+    "mysql2": "^3.24.7"
   }
 }

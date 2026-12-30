@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { getMe } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { MODEL, canWrite } from "@/lib/resources";
 
 export async function DELETE(req, { params }) {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const me = session.user;
-  const { type, id } = params;
+  const me = await getMe();
+  if (!me) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  const { type, id } = await params;
   const model = MODEL[type];
   if (!model) return NextResponse.json({ error: "Unbekannte Ressource." }, { status: 404 });
   if (!canWrite(type, me.role)) return NextResponse.json({ error: "Keine Berechtigung." }, { status: 403 });

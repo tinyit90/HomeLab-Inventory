@@ -1,12 +1,13 @@
 # HausLab – Inventar & Lizenz-Zentrale (selbst gehostet)
 
 Ein selbst gehostetes IT-Asset- und Lizenzmanagement für den Privathaushalt:
-Geräte-Inventar, dynamische Kategorien, Marken mit Farb-Badges, Lizenz- & Abo-Manager
+**Netzwerk & IP-Verwaltung** (mehrere Wohnungen und Netze, Adresskarte, FRITZ!Box-Import),
+Räume, Verknüpfungen zwischen Geräten, Anleitungen, Geräte-Inventar, dynamische Kategorien, Marken mit Farb-Badges, Lizenz- & Abo-Manager
 mit Kündigungs-Reminder, 3D-Druck-Studio (Filament & Düsen), Kabel-Verwaltung
 (LAN + HDMI/DisplayPort), Passwort-Tresor (Server + privat, **AES-256-GCM-verschlüsselt**),
 Rollen (Admin / Standard / Gast) und Druckfunktionen.
 
-**Technik:** Next.js 14 · Prisma · PostgreSQL · NextAuth (Login mit Rollen) · Node.js 20
+**Technik:** Next.js 16 · Prisma 7 · PostgreSQL · NextAuth (Login mit Rollen) · Node.js 22
 
 ---
 
@@ -29,35 +30,24 @@ Rollen (Admin / Standard / Gast) und Druckfunktionen.
 - Installiert: **Docker** und **Docker Compose** (in aktuellem Docker bereits als `docker compose` enthalten).
 
 **Variante B – Manuell:**
-- **Node.js 20+** und **PostgreSQL 14+** auf dem Zielrechner.
+- **Node.js 22.12+** und **PostgreSQL 14+** auf dem Zielrechner.
 
 ---
 
 ## 2. Schnellstart mit Docker (empfohlen)
 
-### Schritt 1 – Projekt ablegen
-Entpacke den Projektordner `homelab-inventory` an einen festen Ort, z. B.:
-```
-/opt/hauslab
-```
-und wechsle hinein:
+### Schritt 1 – Projekt holen
 ```bash
+git clone https://github.com/tinyit90/HomeLab-Inventory.git /opt/hauslab
 cd /opt/hauslab
 ```
 
-### Schritt 2 – Konfiguration anlegen
-Kopiere die Beispiel-Konfiguration:
+### Schritt 2 – Konfiguration erzeugen
 ```bash
-cp .env.example .env
+./setup.sh 192.168.178.50   # die IP deines Servers
 ```
-Öffne `.env` in einem Editor (`nano .env`) und passe an:
-
-- **`POSTGRES_PASSWORD`** – ein eigenes Datenbank-Passwort.
-- **`DATABASE_URL`** – dasselbe Passwort wie oben eintragen (Host bleibt `db`!).
-  Beispiel: `postgresql://hauslab:DEINPASSWORT@db:5432/hauslab?schema=public`
-- **`NEXTAUTH_URL`** – die Adresse, unter der du die App im Browser aufrufst,
-  z. B. `http://192.168.1.50:3000` (die LAN-IP deines Servers).
-- **`NEXTAUTH_SECRET`** und **`ENCRYPTION_KEY`** – siehe Abschnitt 3 (Geheimnisse erzeugen).
+Das legt die Datei `.env` mit zufälligen Geheimnissen an. Eine vorhandene `.env` bleibt unverändert.
+Sichere sie in deinem Passwortmanager.
 
 ### Schritt 3 – Starten
 ```bash
@@ -85,21 +75,11 @@ http://<SERVER-IP>:3000
 
 ## 3. Geheimnisse erzeugen
 
-Beide Werte müssen einmalig erzeugt und in die `.env` eingetragen werden.
-Führe das auf einem Linux/macOS-Terminal aus (oder in der Git-Bash unter Windows):
+`./setup.sh` erledigt das für dich. Von Hand geht es mit `cp .env.example .env` und:
 
 ```bash
-# NEXTAUTH_SECRET (beliebige Länge):
-openssl rand -base64 32
-
-# ENCRYPTION_KEY (muss exakt 64 Hex-Zeichen = 32 Byte sein):
-openssl rand -hex 32
-```
-
-Trage die Ausgaben in die `.env` ein:
-```
-NEXTAUTH_SECRET="...erste Ausgabe..."
-ENCRYPTION_KEY="...zweite Ausgabe (64 Zeichen)..."
+openssl rand -base64 32   # NEXTAUTH_SECRET
+openssl rand -hex 32      # ENCRYPTION_KEY (genau 64 Hex-Zeichen)
 ```
 
 > ⚠️ **Wichtig:** Wird der `ENCRYPTION_KEY` später geändert oder geht verloren,
@@ -112,13 +92,22 @@ ENCRYPTION_KEY="...zweite Ausgabe (64 Zeichen)..."
 
 - Beim ersten Aufruf erscheint die Anmeldemaske mit dem Hinweis, ein Konto anzulegen.
 - **Das allererste angelegte Konto wird automatisch Administrator.**
-- Weitere Konten (Familie/Partner) werden als „Standard" angelegt; der Admin kann
-  ihnen unter **Admin-Zentrale → Benutzer** die Rolle ändern (Admin / Standard / Gast).
+- Danach kann sich niemand mehr selbst registrieren. Weitere Konten legt der Admin unter
+  **Admin-Zentrale → Benutzer** an.
 
 Rollen kurz erklärt:
 - **Administrator:** alles – inkl. Kategorien, Marken, Benutzer und Server-Passwörter.
 - **Standard:** Geräte, Lizenzen, 3D-Studio, Kabel und eigene Passwörter pflegen.
 - **Gast:** nur lesen (kann aber eigene private Passwörter verwalten).
+
+### Erste Schritte mit IPs
+
+1. **Wohnungen & Räume:** beide Wohnungen und ihre Räume anlegen.
+2. **Netzwerk & IPs → Netz:** für jede Wohnung ein Netz anlegen. Beide dürfen denselben Bereich haben.
+3. **Von FRITZ!Box einlesen:** holt Namen, IPs und MACs. Dafür in der FRITZ!Box
+   „Zugriff für Anwendungen zulassen“ aktivieren und einen Benutzer mit dem Recht
+   „FRITZ!Box Einstellungen“ verwenden. Es wird nur gelesen, das Passwort wird nicht gespeichert.
+   Der HausLab-Server muss die Box im Netzwerk erreichen können.
 
 ---
 
@@ -139,7 +128,7 @@ Rollen kurz erklärt:
    ```bash
    npm install
    npx prisma db push      # legt die Tabellen an
-   npm run db:seed         # Standard-Kategorien & Marken
+   node --env-file=.env prisma/seed.js         # Standard-Kategorien & Marken
    ```
 4. Bauen und starten:
    ```bash
@@ -162,6 +151,11 @@ docker exec hauslab-db pg_dump -U hauslab hauslab > hauslab-backup-$(date +%F).s
 Bei der Docker-Variante liegen die DB-Dateien zusätzlich unter `./data/postgres`.
 Sichere auch deine `.env` (enthält den Verschlüsselungs-Key!).
 
+**Notfall-Export:** Beim Start und danach alle 24 Stunden schreibt HausLab eine lesbare Datei nach
+`./exports` (Markdown und JSON, die letzten 14 Tage, ohne Passwörter und Lizenzschlüssel). Kopiere den
+Ordner regelmäßig auf ein anderes Gerät, sonst fehlt er dir genau beim Serverausfall. Von Hand:
+Admin-Zentrale → Notfall-Export. Er ersetzt nicht das Datenbank-Backup oben.
+
 **Wiederherstellen:**
 ```bash
 cat hauslab-backup-DATUM.sql | docker exec -i hauslab-db psql -U hauslab -d hauslab
@@ -180,6 +174,8 @@ docker compose up -d --build
 - Gespeicherte Geheimnisse (Lizenz-Logins, Server-Zugänge, private Passwörter)
   werden mit **AES-256-GCM** verschlüsselt in der Datenbank abgelegt und nur für
   berechtigte, eingeloggte Nutzer im Klartext angezeigt.
+- Schlüssel und Passwort einer Lizenz sehen nur ihr Besitzer und Admins; ohne Besitzer auch Standard-Nutzer.
+- Lizenzschlüssel selbst liegen unverschlüsselt in der Datenbank.
 - Private Passwörter eines Nutzers sind für andere Nutzer (auch Admins) **nicht**
   im Klartext sichtbar – Admins sehen nur deren Anzahl.
 - **Empfehlung:** Betreibe die App nur im eigenen Heimnetz. Wenn du von außen
@@ -217,3 +213,6 @@ docker compose up -d --build
 
 Viel Freude mit deiner Zentrale! Bei Fehlern hilft fast immer ein Blick in
 `docker compose logs -f app`.
+
+
+**Tests:** `npm test`

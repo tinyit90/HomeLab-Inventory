@@ -1,13 +1,15 @@
-FROM node:20-alpine
+FROM node:22-alpine
 
 # OpenSSL wird von Prisma benötigt
-RUN apk add --no-cache openssl
+RUN apk add --no-cache openssl tzdata
 
 WORKDIR /app
 
 # Abhängigkeiten zuerst (besseres Caching)
 COPY package*.json ./
-RUN npm install
+COPY prisma ./prisma
+COPY prisma.config.mjs ./
+RUN npm ci
 
 # Restlichen Code kopieren
 COPY . .

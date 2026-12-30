@@ -1,8 +1,12 @@
-import { PrismaClient } from "@prisma/client";
+import { createClient } from "./db.cjs";
 
-const globalForPrisma = globalThis;
+const cache = globalThis;
+const connect = () => (cache.hauslabPrisma ??= createClient({ log: ["error", "warn"] }));
 
-export const prisma =
-  globalForPrisma.prisma || new PrismaClient({ log: ["error", "warn"] });
-
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+// Verbindet erst beim ersten Zugriff, damit der Build ohne Datenbank auskommt.
+export const prisma = new Proxy({}, {
+  get: (_, key) => {
+    const client = connect(), value = client[key];
+    return typeof value === "function" ? value.bind(client) : value;
+  },
+});

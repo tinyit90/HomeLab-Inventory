@@ -5,7 +5,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model User {
@@ -55,6 +54,20 @@ model Device {
   owner         User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   ownerId       String?
   createdAt     DateTime  @default(now())
+  notes         String?
+
+  // Standort und Verknüpfungen
+  room       Room?    @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  roomId     String?
+  host       Device?  @relation("RunsOn", fields: [hostId], references: [id], onDelete: SetNull)
+  hostId     String? // läuft auf (VM -> Server)
+  guests     Device[] @relation("RunsOn")
+  uplink     Device?  @relation("Uplink", fields: [uplinkId], references: [id], onDelete: SetNull)
+  uplinkId   String? // hängt im Netzwerk an (Kamera -> Repeater, Switch -> Fritzbox)
+  uplinkPort String? // z. B. "LAN 1", "Port 8", "WLAN"
+  downlinks  Device[] @relation("Uplink")
+  addresses  NetAddress[]
+  guides     Guide[]
 
   @@index([categoryId])
 }
@@ -143,4 +156,65 @@ model UserPassword {
   ownerId String
 
   @@index([ownerId])
+}
+
+// ---------- Standorte ----------
+model Site {
+  id       String    @id @default(cuid())
+  name     String
+  rooms    Room[]
+  networks Network[]
+}
+
+model Room {
+  id      String   @id @default(cuid())
+  name    String
+  site    Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  siteId  String
+  devices Device[]
+}
+
+// ---------- Netzwerk ----------
+// Zwei Wohnungen dürfen denselben Adressbereich nutzen, deshalb ist eine IP
+// nur innerhalb ihres Netzes eindeutig.
+model Network {
+  id        String       @id @default(cuid())
+  name      String
+  cidr      String // z. B. 192.168.178.0/24
+  gateway   String?
+  dhcpFrom  String?
+  dhcpTo    String?
+  vlan      Int?
+  notes     String?
+  site      Site?        @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  siteId    String?
+  addresses NetAddress[]
+}
+
+model NetAddress {
+  id        String    @id @default(cuid())
+  ip        String?
+  mac       String?
+  hostname  String?
+  label     String? // Anschluss, z. B. "LAN", "WLAN", "iDRAC"
+  assign    String    @default("dhcp") // static | reserved | dhcp
+  source    String    @default("manual") // manual | fritz
+  lastSeen  DateTime?
+  notes     String?
+  network   Network   @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  networkId String
+  device    Device?   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  deviceId  String?
+
+  @@unique([networkId, ip])
+  @@index([deviceId])
+}
+
+// ---------- Anleitungen ----------
+model Guide {
+  id        String   @id @default(cuid())
+  title     String
+  body      String   @default("")
+  updatedAt DateTime @updatedAt
+  devices   Device[]
 }
