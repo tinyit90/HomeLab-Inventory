@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { AREAS, CONDITIONS, PLANS, TYPES } from "../../shared/catalog.js";
-import { api, byIp, CopyText, day, Empty, Err, eur, go, Head, Left, placeOf, Status, useAction, useApp, webUrl } from "./ui.jsx";
+import { aboDates, monthlyCost } from "../../shared/abo.js";
+import { api, Brand, byIp, CopyText, day, Empty, Err, eur, go, Head, Left, placeOf, Status, useAction, useApp, webUrl } from "./ui.jsx";
 import { ItemForm } from "./ItemForm.jsx";
 import { Files } from "./Files.jsx";
 import { Build } from "./Build.jsx";
@@ -26,9 +27,10 @@ export function ItemPage({ id }) {
   const addrs = data.addresses.filter((a) => a.item_id === id).sort(byIp), docs = data.docs.filter((d) => d.item_ids.includes(id));
   const software = data.items.filter((i) => i.device_ids?.includes(id)), inside = data.items.filter((i) => i.parent_id === id && !(def.build && TYPES[i.type].part)), down = data.items.filter((i) => i.uplink_id === id);
   const network = def.area !== "software" && !def.stock && !def.part;
+  const abo = item.type === "software" ? aboDates(item) : null, month = monthlyCost(item);
   const facts = [
-    ["Marke / Modell", [item.brand, item.model].filter(Boolean).join(" ")], ...def.fields.map((x) => { const v = item.specs[x.key]; if (v == null || v === "" || (Array.isArray(v) && !v.length)) return [x.label, null]; return [x.label, x.key === "expires" ? <>{day(v)} <Left date={v} /></> : x.type === "date" ? day(v) : x.copy ? <CopyText text={v} /> : x.type === "number" ? `${v.toLocaleString("de-DE", { useGrouping: false })} ${x.unit || ""}` : [v].flat().join(", ")]; }),
-    ["Seriennummer", item.serial && <CopyText text={item.serial} />], ["Gekauft", [day(item.bought_at), item.shop].filter(Boolean).join(", ")], ["Preis", item.price != null && eur(item.price)], ["Garantie", item.warranty_until && <>{day(item.warranty_until)} <Left date={item.warranty_until} /></>], ["Baujahr", item.year && `ca. ${item.year}`], ["Zustand", CONDITIONS[item.condition]], ["Was damit passiert", PLANS[item.plan]], ["Raum", placeOf(data, item.room_id)],
+    ["Marke / Modell", (item.brand || item.model) && <span className="row wrap" style={{ gap: 6 }}><Brand name={item.brand} />{item.model}</span>], ...def.fields.map((x) => { const v = abo?.[x.key] || item.specs[x.key]; if (v == null || v === "" || (Array.isArray(v) && !v.length)) return [x.label, null]; return [x.label, ["expires", "cancel_by"].includes(x.key) && item.type === "software" ? <>{day(v)} <Left date={v} /></> : x.type === "date" ? day(v) : x.copy ? <CopyText text={v} /> : x.type === "number" ? `${v.toLocaleString("de-DE", { useGrouping: false })} ${x.unit || ""}` : [v].flat().join(", ")]; }),
+    ["Seriennummer", item.serial && <CopyText text={item.serial} />], ["Gekauft", [day(item.bought_at), item.shop].filter(Boolean).join(", ")], ["Preis", item.price != null && eur(item.price)], ["Kosten pro Monat", month != null && item.specs.interval !== "monatlich" && eur(month)], ["Garantie", item.warranty_until && <>{day(item.warranty_until)} <Left date={item.warranty_until} /></>], ["Baujahr", item.year && `ca. ${item.year}`], ["Zustand", CONDITIONS[item.condition]], ["Was damit passiert", PLANS[item.plan]], ["Raum", placeOf(data, item.room_id)],
   ].filter(([, v]) => v);
   const parent = find(item.parent_id), uplink = find(item.uplink_id), deviceList = (item.device_ids || []).map(find).filter(Boolean);
   const links = [[def.part ? "Steckt in" : item.type === "vm" ? "Läuft auf" : def.stock ? "Passt zu" : "Gehört zu", parent && <Ref i={parent} />], ["Angeschlossen an", uplink && <Ref i={uplink} extra={item.uplink_port} />], [item.type === "server" ? "Darauf laufen" : "Dazu gehört", inside.length > 0 && inside.map((i) => <Ref key={i.id} i={i} />)], ["Daran hängen", down.length > 0 && down.map((i) => <Ref key={i.id} i={i} extra={i.uplink_port} />)], ["Installiert auf", deviceList.length > 0 && deviceList.map((i) => <Ref key={i.id} i={i} />)], ["Programme", software.length > 0 && software.map((i) => <Ref key={i.id} i={i} />)]].filter(([, v]) => v);

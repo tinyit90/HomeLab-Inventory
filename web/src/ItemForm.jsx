@@ -1,6 +1,7 @@
 import React, { useId, useState } from "react";
+import { Plus } from "lucide-react";
 import { TYPES, STATUS, CONDITIONS, PLANS } from "../../shared/catalog.js";
-import { api, Dialog, Err, Field, ItemPicks, ItemSelect, SaveButtons, TypeIcon, useAction, useApp } from "./ui.jsx";
+import { api, Dialog, Err, Field, go, ItemPicks, ItemSelect, SaveButtons, TypeIcon, useAction, useApp } from "./ui.jsx";
 
 export function SpecFields({ type, specs, set }) {
   const base = useId();
@@ -20,7 +21,7 @@ export function ItemForm({ initial, types, onClose, onSaved }) {
   const set = (k, v) => setF((p) => ({ ...p, [k]: v })), on = (k) => (e) => set(k, e.target.value);
   const def = TYPES[f.type];
 
-  if (!f.type) return <Dialog title="Was möchtest du eintragen?" onClose={onClose}><div className="pickgrid">{types.map((t) => <button key={t} onClick={() => set("type", t)}><TypeIcon type={t} />{TYPES[t].label}</button>)}</div></Dialog>;
+  if (!f.type) return <Dialog title="Was möchtest du eintragen?" onClose={onClose}><div className="pickgrid">{types.map((t) => <button key={t} onClick={() => set("type", t)}><TypeIcon type={t} />{TYPES[t].label}</button>)}<button onClick={() => go("/einstellungen")}><Plus size={20} />Eigene Kategorie</button></div></Dialog>;
 
   const others = data.items.filter((i) => i.id !== f.id && i.status !== "verkauft");
   const software = def.area === "software", stock = !!def.stock, fits = stock && def.area === "druck3d", printers = data.items.filter((i) => i.type === "drucker3d" && i.id !== f.id);
@@ -47,7 +48,7 @@ export function ItemForm({ initial, types, onClose, onSaved }) {
         {f.legacy ? <div className="cols"><Field label="Baujahr (ungefähr)"><input inputMode="numeric" value={f.year} onChange={on("year")} placeholder="z. B. 2012" /></Field>
           <Field label="Zustand"><select value={f.condition} onChange={on("condition")}><option value="">—</option>{Object.entries(CONDITIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           <Field label="Was soll damit passieren?"><select value={f.plan} onChange={on("plan")}><option value="">Noch offen</option>{Object.entries(PLANS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-          <Field label="Seriennummer"><input className="mono" value={f.serial} onChange={on("serial")} /></Field></div> : <div className="cols"><Field label="Gekauft am"><input type="date" value={f.bought_at} onChange={on("bought_at")} /></Field><Field label="Preis (€)"><input inputMode="decimal" value={f.price} onChange={on("price")} /></Field><Field label="Händler"><input value={f.shop} onChange={on("shop")} /></Field>
+          <Field label="Seriennummer"><input className="mono" value={f.serial} onChange={on("serial")} /></Field></div> : <div className="cols"><Field label="Gekauft am"><input type="date" value={f.bought_at} onChange={on("bought_at")} /></Field><Field label={f.specs.license === "Abo" ? "Preis pro Zahlung (€)" : "Preis (€)"}><input inputMode="decimal" value={f.price} onChange={on("price")} /></Field><Field label="Händler"><input value={f.shop} onChange={on("shop")} /></Field>
           {!software && <div className="field"><Field label="Garantie bis"><input type="date" value={f.warranty_until} onChange={on("warranty_until")} /></Field>{f.bought_at && <div className="row" style={{ gap: 6 }}>{[2, 3, 5].map((n) => <button type="button" key={n} className="btn sm bare" onClick={() => set("warranty_until", addYears(f.bought_at, n))}>{n} Jahre</button>)}</div>}</div>}
           {!software && <Field label="Seriennummer"><input className="mono" value={f.serial} onChange={on("serial")} /></Field>}</div>}
       </fieldset>

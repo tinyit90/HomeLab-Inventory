@@ -2,9 +2,10 @@ import React, { createContext, useContext, useEffect, useId, useRef, useState } 
 import { X, Copy, Check } from "lucide-react";
 import { Smartphone, Tablet, Laptop, Monitor, Tv, Disc3, Mouse, Printer, Box, Cctv, Lightbulb, Package, PcCase, Cpu, CircuitBoard, MemoryStick, Gpu, HardDrive, PlugZap, Fan, Server, Puzzle, Router, EthernetPort, Boxes, AppWindow, Cable, Spool, Pipette, Wrench, Layers, Scissors, Hammer } from "lucide-react";
 import { TYPES, STATUS } from "../../shared/catalog.js";
+import { brandColor } from "../../shared/brands.js";
 import { ipToInt } from "../../shared/ip.js";
 
-const ICONS = { Smartphone, Tablet, Laptop, Monitor, Tv, Disc3, Mouse, Printer, Box, Cctv, Lightbulb, Package, PcCase, Cpu, CircuitBoard, MemoryStick, Gpu, HardDrive, PlugZap, Fan, Server, Puzzle, Router, EthernetPort, Boxes, AppWindow, Cable, Spool, Pipette, Wrench, Layers, Scissors, Hammer };
+export const ICONS = { Smartphone, Tablet, Laptop, Monitor, Tv, Disc3, Mouse, Printer, Box, Cctv, Lightbulb, Package, PcCase, Cpu, CircuitBoard, MemoryStick, Gpu, HardDrive, PlugZap, Fan, Server, Puzzle, Router, EthernetPort, Boxes, AppWindow, Cable, Spool, Pipette, Wrench, Layers, Scissors, Hammer };
 export const TypeIcon = ({ type, size = 20 }) => { const I = ICONS[TYPES[type]?.icon] || Package; return <I size={size} aria-hidden />; };
 
 export const Ctx = createContext(null);
@@ -74,8 +75,12 @@ export function useAction() {
 }
 export const SaveButtons = ({ onClose, busy, label = "Speichern" }) => <><button type="button" className="btn bare" onClick={onClose}>Abbrechen</button><button className="btn main" disabled={busy}>{busy ? "Bitte warten…" : label}</button></>;
 
+export function Brand({ name }) {
+  const { data } = useApp();
+  return name ? <span className="chip brandchip"><i style={{ background: brandColor(name, data.brands) }} />{name}</span> : null;
+}
 export function ItemRow({ item, sub, right }) {
-  return <button onClick={() => go(`/eintrag/${item.id}`)}><span className="tile"><TypeIcon type={item.type} /></span><span className="grow"><span className="strong any">{item.name}</span>{sub && <span className="mute small any" style={{ display: "block" }}>{sub}</span>}</span>{right}</button>;
+  return <button onClick={() => go(`/eintrag/${item.id}`)}><span className="tile"><TypeIcon type={item.type} /></span><span className="grow"><span className="strong any">{item.name}</span> <Brand name={item.brand} />{sub && <span className="mute small any" style={{ display: "block" }}>{sub}</span>}</span>{right}</button>;
 }
 export function ItemSelect({ value, onChange, items, empty = "—" }) {
   return <select value={value || ""} onChange={(e) => onChange(e.target.value)}><option value="">{empty}</option>{Object.keys(TYPES).map((t) => { const l = items.filter((i) => i.type === t); return l.length > 0 && <optgroup key={t} label={TYPES[t].plural}>{l.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>; })}</select>;

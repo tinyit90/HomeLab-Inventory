@@ -64,6 +64,11 @@ export function createApp({ db, dir, dist, backup }) {
   app.post("/api/pcs/:id/template", async (c) => c.json(store.saveTemplate(id(c), (await c.req.json()).name)));
   app.delete("/api/templates/:id", (c) => { db.run("DELETE FROM templates WHERE id = ?", id(c)); return c.json({ ok: true }); });
 
+  app.post("/api/types", async (c) => c.json(store.saveType(`x_${newId()}`, await c.req.json())));
+  app.patch("/api/types/:id", async (c) => { if (!db.get("SELECT id FROM types WHERE id = ?", id(c))) throw new UserError("Kategorie nicht gefunden.", 404); return c.json(store.saveType(id(c), await c.req.json())); });
+  app.delete("/api/types/:id", (c) => { store.removeType(id(c)); return c.json({ ok: true }); });
+  app.post("/api/brands", async (c) => { store.saveBrand(await c.req.json()); return c.json({ ok: true }); });
+
   for (const t of ["sites", "rooms", "networks", "addresses", "docs"]) {
     app.post(`/api/${t}`, async (c) => { const b = await c.req.json(); return c.json(db.tx(() => store.saveSimple(t, newId(), b))); });
     app.patch(`/api/${t}/:id`, async (c) => {

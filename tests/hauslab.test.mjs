@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { openDb } from "../server/db.js";
 import { createApp } from "../server/app.js";
+import { aboDates, addMonths, monthlyCost } from "../shared/abo.js";
 import { checkBuild } from "../shared/compat.js";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hauslab-")), db = openDb(dir);
@@ -79,6 +80,34 @@ test("3D-Druck: Wunsch passt zum Drucker und wird gekauft", async () => {
   const got = await ok("PATCH", `/items/${m.id}`, { status: "lager" });
   assert.equal(got.parent_id, printer.id);
   assert.ok((await ok("GET", `/items/${m.id}/history`)).some((h) => h.text === "Zugeordnet zu: Drucker"));
+});
+
+test("Eigene Kategorien und Markenfarben", async () => {
+  const t = await ok("POST", "/types", { label: "Konsole", area: "geraete", icon: "Tv", fields: [{ label: "Speicher", type: "number", unit: "GB" }, { label: " " }] });
+  assert.equal(t.fields.length, 1); const key = t.fields[0].key;
+  assert.equal((await call("POST", "/types", { label: "monitor", area: "geraete" })).status, 400);
+  assert.equal((await call("POST", "/types", { label: "X", area: "werkstatt" })).status, 400);
+  const i = await ok("POST", "/items", { type: t.id, name: "Alte Konsole", brand: "Sony", specs: { [key]: "500" } });
+  assert.equal(i.specs[key], 500);
+  assert.equal((await ok("PATCH", `/types/${t.id}`, { ...t, label: "Spielkonsole" })).fields[0].key, key);
+  assert.equal((await call("DELETE", `/types/${t.id}`)).status, 400);
+  assert.match(await ok("GET", "/report"), /Spielkonsole[\s\S]*Speicher:\*\* 500 GB/);
+  await ok("DELETE", `/items/${i.id}`); await ok("DELETE", `/types/${t.id}`);
+  assert.equal((await call("POST", "/items", { type: t.id, name: "x" })).status, 400);
+  await ok("POST", "/brands", { name: "Sony", color: "#112233" }); await ok("POST", "/brands", { name: "SONY", color: "#445566" });
+  assert.deepEqual((await ok("GET", "/data")).brands.map((b) => b.color), ["#445566"]);
+  assert.equal((await call("POST", "/brands", { name: "Sony", color: "red;x" })).status, 400);
+});
+
+test("Abos: Termine und Kosten", () => {
+  const abo = (specs, price = 120) => ({ type: "software", status: "aktiv", price, specs: { license: "Abo", ...specs } });
+  assert.equal(addMonths("2027-01-31", 1), "2027-02-28");
+  assert.deepEqual(aboDates(abo({ interval: "jährlich", expires: "2025-03-01", cancel_by: "2025-02-01" }), "2026-12-30"), { expires: "2027-03-01", cancel_by: "2027-02-01" });
+  assert.equal(aboDates(abo({ interval: "monatlich", expires: "2026-01-31" }), "2026-02-10").expires, "2026-02-28");
+  assert.equal(aboDates(abo({ interval: "jährlich", expires: "2025-03-01", cancelled: "ja" }), "2026-12-30").expires, "2025-03-01");
+  assert.equal(monthlyCost(abo({ interval: "jährlich" })), 10); assert.equal(monthlyCost(abo({ interval: "vierteljährlich" }, 30)), 10);
+  assert.equal(monthlyCost(abo({ interval: "jährlich", cancelled: "ja", expires: "2025-01-01" }), "2026-12-30"), null);
+  assert.equal(monthlyCost({ ...abo({}), specs: { license: "Kauf", interval: "einmalig" } }), null);
 });
 
 test("Dateien", async () => {

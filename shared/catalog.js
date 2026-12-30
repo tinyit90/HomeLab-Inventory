@@ -66,7 +66,7 @@ export const TYPES = {
   vm: { area: "netzwerk", label: "VM / Container", plural: "VMs & Container", icon: "Boxes", fields: [pick("kind", "Art", ["VM", "LXC", "Docker"]), f("vmid", "VMID"), f("os", "System"), num("cores", "Kerne"), num("ram", "RAM", "GB"), num("disk", "Speicher", "GB"), f("services", "Dienste & Ports"), f("paths", "Wichtige Pfade")] },
 
   // Software
-  software: { area: "software", label: "Programm", plural: "Programme", icon: "AppWindow", fields: [f("version", "Version"), pick("license", "Lizenz", ["Kostenlos", "Kauf", "Abo"]), f("expires", "Läuft ab / verlängert sich", "date"), pick("interval", "Zahlung", ["einmalig", "monatlich", "jährlich"]), num("seats", "Geräte erlaubt"), f("key_ref", "Schlüssel liegt in", "text", { placeholder: "z. B. Password Depot → Office" }), f("account", "Konto / E-Mail"), f("winget", "winget-ID", "text", { copy: true })] },
+  software: { area: "software", label: "Programm", plural: "Programme", icon: "AppWindow", fields: [f("version", "Version"), pick("license", "Lizenz", ["Kostenlos", "Kauf", "Abo"]), f("expires", "Läuft ab / verlängert sich", "date"), f("cancel_by", "Kündigen bis", "date"), pick("cancelled", "Schon gekündigt?", ["ja", "nein"]), pick("interval", "Zahlung", ["einmalig", "monatlich", "vierteljährlich", "jährlich"]), num("seats", "Geräte erlaubt"), f("key_ref", "Schlüssel liegt in", "text", { placeholder: "z. B. Password Depot → Office" }), f("account", "Konto / E-Mail"), f("winget", "winget-ID", "text", { copy: true })] },
 
   // Lager
   kabel: { area: "lager", stock: true, label: "Kabel", plural: "Kabel", icon: "Cable", fields: [hint("kind", "Art", ["LAN Cat 6", "LAN Cat 6a", "LAN Cat 7", "HDMI", "DisplayPort", "USB-C", "USB-A", "SATA", "Strom"]), num("length", "Länge", "m"), f("color", "Farbe"), num("count", "Anzahl", "Stück"), f("from", "Von"), f("to", "Nach")] },
@@ -80,6 +80,12 @@ export const SLOTS = [
 ];
 
 export const FILE_KINDS = { rechnung: "Rechnung", handbuch: "Handbuch", foto: "Foto", sonstiges: "Sonstiges" };
+// Selbst angelegte Kategorien (Einstellungen) kommen zur Laufzeit in dieselbe Liste.
+export const CUSTOM_AREAS = ["geraete", "druck3d", "netzwerk", "lager"];
+export function registerTypes(list) {
+  for (const k of Object.keys(TYPES)) if (TYPES[k].custom) delete TYPES[k];
+  for (const t of list) TYPES[t.id] = { area: t.area, label: t.label, plural: t.plural, icon: t.icon, fields: t.fields, custom: true, ...(["lager", "druck3d"].includes(t.area) ? { stock: true } : {}) };
+}
 export const typesOf = (area) => Object.keys(TYPES).filter((t) => TYPES[t].area === area);
 
 export function summary(item) {

@@ -10,8 +10,11 @@ Läuft im eigenen Heimnetz, für PC und Handy, hell und dunkel.
 - **Geräte:** Handys, Tablets, Laptops, Monitore, Fernseher, Player, Drucker, Peripherie, Kameras, Smart Home
 - **3D-Druck:** Drucker, Filament, Wechselwerkzeuge (Düsen, Druckplatten, Module), Werkzeuge, Zubehör und Wunschliste
 - **Netzwerk:** IP-Karte pro Netz, MAC-Adressen, FRITZ!Boxen, Switches, Proxmox, VMs. Geräte lassen sich aus der FRITZ!Box einlesen.
-- **Software & Dokumente:** Programme, Lizenzen mit Ablaufdatum, Anleitungen, PDFs
+- **Software & Dokumente:** Programme, Lizenzen und Abos mit Kündigungsfrist und Monatskosten, Anleitungen, PDFs
 - **Lager:** Kabel, Ersatzteile und alte Hardware ohne Rechnung und Garantie
+
+- **Drucken:** Inventar-, Versicherungs- und IP-Listen, Anleitungen und Etiketten mit QR-Code
+- **Eigene Kategorien** mit eigenen Feldern und Farben für Marken
 
 ## Installieren
 

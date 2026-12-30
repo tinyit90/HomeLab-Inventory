@@ -1,6 +1,6 @@
 // Fachregeln: Einträge, Umbauten, Vorlagen, Netze.
 import crypto from "node:crypto";
-import { TYPES, STATUS, CONDITIONS, PLANS } from "../shared/catalog.js";
+import { TYPES, STATUS, CONDITIONS, PLANS, CUSTOM_AREAS, registerTypes } from "../shared/catalog.js";
 import { parseCidr, normalizeIp, normalizeMac, inCidr } from "../shared/ip.js";
 import { compareHosts } from "./fritz-merge.js";
 
@@ -34,6 +34,33 @@ export function createStore(db) {
   const log = (id, t) => db.run("INSERT INTO history (item_id, at, text) VALUES (?, ?, ?)", id, now(), t);
   const children = (id) => db.all("SELECT * FROM items WHERE parent_id = ?", id).map(parse);
   const exists = (table, id) => id && db.get(`SELECT id FROM ${table} WHERE id = ?`, id);
+  const customTypes = () => db.all("SELECT * FROM types ORDER BY label COLLATE NOCASE").map((t) => ({ ...t, fields: JSON.parse(t.fields) }));
+  registerTypes(customTypes());
+
+  function saveType(id, b) {
+    const label = text(b.label, 60) || fail("Bitte einen Namen eintragen.");
+    if (!CUSTOM_AREAS.includes(b.area)) fail("Bitte einen Bereich wählen.");
+    if (Object.entries(TYPES).some(([k, t]) => k !== id && t.label.toLowerCase() === label.toLowerCase())) fail(`Die Kategorie „${label}“ gibt es schon.`);
+    const fields = (Array.isArray(b.fields) ? b.fields : []).slice(0, 30).map((x) => {
+      const type = ["text", "number", "date"].includes(x?.type) ? x.type : "text", unit = type === "number" ? text(x.unit, 12) : null;
+      return { key: /^f_[\w-]{1,40}$/.test(x?.key ?? "") ? x.key : `f_${newId()}`, label: text(x?.label, 60), type, ...(unit ? { unit } : {}) };
+    }).filter((x) => x.label);
+    db.save("types", { id, area: b.area, label, plural: text(b.plural, 60) || label, icon: /^[A-Za-z0-9]{1,30}$/.test(b.icon ?? "") ? b.icon : "Package", fields: JSON.stringify(fields) });
+    registerTypes(customTypes());
+    return customTypes().find((t) => t.id === id);
+  }
+  function removeType(id) {
+    const n = db.get("SELECT COUNT(*) AS n FROM items WHERE type = ?", id).n;
+    if (n) fail(n === 1 ? "In dieser Kategorie steckt noch ein Eintrag. Lösche ihn zuerst." : `In dieser Kategorie stecken noch ${n} Einträge. Lösche sie zuerst.`);
+    db.run("DELETE FROM types WHERE id = ?", id);
+    registerTypes(customTypes());
+  }
+  function saveBrand(b) {
+    const name = text(b.name, 80) || fail("Marke fehlt.");
+    if (!/^#[0-9a-f]{6}$/i.test(b.color ?? "")) fail("Ungültige Farbe.");
+    db.save("brands", { id: name.toLowerCase(), name, color: b.color });
+  }
+
   const setLinks = (source, ids) => {
     db.run("DELETE FROM links WHERE source = ?", source);
     for (const id of new Set(ids || [])) if (exists("items", id)) db.run("INSERT INTO links (source, item_id) VALUES (?, ?)", source, id);
@@ -212,6 +239,7 @@ export function createStore(db) {
     const links = new Map();
     for (const l of db.all("SELECT * FROM links")) links.set(l.source, [...(links.get(l.source) || []), l.item_id]);
     return {
+      types: customTypes(), brands: db.all("SELECT name, color FROM brands"),
       items: db.all("SELECT * FROM items ORDER BY name COLLATE NOCASE").map(parse).map((i) => (i.type === "software" ? { ...i, device_ids: links.get(i.id) || [] } : i)),
       sites: db.all("SELECT * FROM sites ORDER BY name"), rooms: db.all("SELECT * FROM rooms ORDER BY name"),
       networks: db.all("SELECT * FROM networks ORDER BY name"), addresses: db.all("SELECT * FROM addresses"),
@@ -221,6 +249,6 @@ export function createStore(db) {
     };
   }
 
-  return { getItem: need, saveItem, removeItem, finishBuild, saveTemplate, planPc, saveSimple, removeSimple, network, compare, importHosts, loadAll,
+  return { saveType, removeType, saveBrand, getItem: need, saveItem, removeItem, finishBuild, saveTemplate, planPc, saveSimple, removeSimple, network, compare, importHosts, loadAll,
     history: (id) => db.all("SELECT at, text FROM history WHERE item_id = ? ORDER BY id DESC", id) };
 }

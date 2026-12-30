@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Hammer, Plus, Trash2 } from "lucide-react";
 import { AREAS, CONDITIONS, PLANS, SLOTS, STATUS, summary, TYPES, typesOf } from "../../shared/catalog.js";
+import { aboDates, monthlyCost } from "../../shared/abo.js";
 import { checkBuild } from "../../shared/compat.js";
 import { api, day, daysLeft, Dialog, Empty, Err, eur, Field, go, Head, inUse, ItemRow, Left, placeOf, SaveButtons, Status, TypeIcon, useAction, useApp } from "./ui.jsx";
 import { ItemForm } from "./ItemForm.jsx";
@@ -27,12 +28,13 @@ export function AreaPage({ area, sub, emptyText, tabs }) {
 }
 
 const PRINT = { drucker: ["Drucker", ["drucker3d"]], filament: ["Filament", ["filament"]], wechsel: ["Wechselwerkzeuge", ["duese", "platte", "modul"]], werkzeug: ["Werkzeuge", ["werkzeug3d"]], zubehoer: ["Zubehör", ["zubehoer3d"]] };
+const printTypes = (tab) => [...PRINT[tab][1], ...(tab === "zubehoer" ? typesOf("druck3d").filter((t) => TYPES[t].custom) : [])];
 const PRINT_EMPTY = { drucker: "Trage zuerst deinen Drucker ein. Dann kannst du Düsen, Platten und Module ihm zuordnen.", filament: "Material, Farbe und Restmenge. Unter 150 g erinnert dich die Übersicht.", wechsel: "Alles, was du am Drucker wechselst: Düsen, Druckplatten und Module wie ein Schneid- oder Lasermodul.", werkzeug: "Spachtel, Seitenschneider, Messschieber und was sonst griffbereit liegt.", zubehoer: "Trockner, Klebestift, Schmierfett und anderes Zubehör." };
 export function Printing({ tab }) {
   const { data } = useApp(), wish = tab === "wuensche", cur = PRINT[tab] ? tab : "drucker", [add, setAdd] = useState(false), all = data.items.filter((i) => typesOf("druck3d").includes(i.type));
-  const wishes = all.filter((i) => i.status === "wunsch"), types = wish ? typesOf("druck3d") : PRINT[cur][1], list = wish ? wishes : all.filter((i) => types.includes(i.type) && i.status !== "wunsch"), count = (t) => all.filter((i) => t.includes(i.type) && !["wunsch", "verkauft"].includes(i.status)).length;
+  const wishes = all.filter((i) => i.status === "wunsch"), types = wish ? typesOf("druck3d") : printTypes(cur), list = wish ? wishes : all.filter((i) => types.includes(i.type) && i.status !== "wunsch"), count = (t) => all.filter((i) => t.includes(i.type) && !["wunsch", "verkauft"].includes(i.status)).length;
   return <><Head title="3D-Druck" sub={wish && wishes.length ? `Alles zusammen: ${eur(wishes.reduce((n, i) => n + (i.price || 0), 0))}` : "Drucker, Filament, Wechselwerkzeuge und Zubehör"}><button className="btn main" onClick={() => setAdd(true)}><Plus size={18} />{wish ? "Wunsch eintragen" : "Eintragen"}</button></Head>
-    <div className="tabs">{Object.entries(PRINT).map(([k, [l, t]]) => <button key={k} className="tab" aria-pressed={!wish && cur === k} onClick={() => go(`/druck3d/${k}`)}>{l} ({count(t)})</button>)}<button className="tab" aria-pressed={wish} onClick={() => go("/druck3d/wuensche")}>Wunschliste ({wishes.length})</button></div>
+    <div className="tabs">{Object.entries(PRINT).map(([k, [l]]) => <button key={k} className="tab" aria-pressed={!wish && cur === k} onClick={() => go(`/druck3d/${k}`)}>{l} ({count(printTypes(k))})</button>)}<button className="tab" aria-pressed={wish} onClick={() => go("/druck3d/wuensche")}>Wunschliste ({wishes.length})</button></div>
     <ItemList key={wish ? "w" : cur} types={types} items={list} empty={<Empty title={wish ? "Deine Wunschliste ist leer" : "Noch nichts eingetragen"}>{wish ? "Was hättest du gern? Mit Preis und Link siehst du gleich, was alles zusammen kostet." : PRINT_EMPTY[cur]}</Empty>} />
     {add && <ItemForm initial={{ ...(types.length === 1 ? { type: types[0] } : {}), ...(wish ? { status: "wunsch" } : {}) }} types={types} onClose={() => setAdd(false)} onSaved={(i) => go(`/eintrag/${i.id}`)} />}</>;
 }
@@ -75,15 +77,24 @@ export function Workshop() {
     {plan !== null && <PlanDialog template={plan} onClose={() => setPlan(null)} />}{add && <ItemForm initial={add.length === 1 ? { type: add[0] } : { status: "lager" }} types={add} onClose={() => setAdd(null)} onSaved={(i) => go(`/eintrag/${i.id}`)} />}</>;
 }
 
+function aboSoon(i) {
+  const { expires, cancel_by } = aboDates(i), s = i.specs, abo = s.license === "Abo", gone = s.cancelled === "ja", out = [];
+  if (cancel_by && !gone && daysLeft(cancel_by) >= 0 && daysLeft(cancel_by) <= 60) out.push([i, cancel_by, "Kündigen bis"]);
+  // Monatliche Abos verlängern sich ständig, das wäre nur Lärm
+  if (expires && daysLeft(expires) <= 60 && daysLeft(expires) >= -30 && !(abo && !gone && s.interval === "monatlich")) out.push([i, expires, abo ? (gone ? "Abo endet" : "Abo verlängert sich") : "Lizenz läuft ab"]);
+  return out;
+}
+
 export function Start() {
   const { data } = useApp(), [add, setAdd] = useState(false), [plan, setPlan] = useState(false), items = data.items;
-  const soon = [...items.filter((i) => inUse(i) && i.warranty_until && daysLeft(i.warranty_until) >= 0 && daysLeft(i.warranty_until) <= 90).map((i) => [i, i.warranty_until, "Garantie endet"]), ...items.filter((i) => i.type === "software" && inUse(i) && i.specs.expires && daysLeft(i.specs.expires) <= 60).map((i) => [i, i.specs.expires, i.specs.license === "Abo" ? "Abo verlängert sich" : "Lizenz läuft ab"])].sort((a, b) => a[1].localeCompare(b[1]));
+  const soon = [...items.filter((i) => inUse(i) && i.warranty_until && daysLeft(i.warranty_until) >= 0 && daysLeft(i.warranty_until) <= 90).map((i) => [i, i.warranty_until, "Garantie endet"]), ...items.filter((i) => i.type === "software" && inUse(i)).flatMap((i) => aboSoon(i))].sort((a, b) => a[1].localeCompare(b[1]));
   const low = items.filter((i) => i.type === "filament" && inUse(i) && i.specs.left != null && i.specs.left < 150), planned = items.filter((i) => TYPES[i.type].build && i.status === "geplant"), recent = [...items].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6);
+  const monthly = items.reduce((n, i) => n + (monthlyCost(i) || 0), 0);
   const value = items.filter((i) => inUse(i) && i.type !== "software").reduce((n, i) => n + (i.price || 0), 0);
-  return <><Head title="Übersicht" sub={items.length ? `${items.filter(inUse).length} Einträge im Haus, Kaufwert zusammen ${eur(value)}` : "Willkommen in HausLab"}><button className="btn" onClick={() => setPlan(true)}><Hammer size={18} />PC planen</button><button className="btn main" onClick={() => setAdd(true)}><Plus size={18} />Eintragen</button></Head>
+  return <><Head title="Übersicht" sub={items.length ? `${items.filter(inUse).length} Einträge im Haus, Kaufwert zusammen ${eur(value)}${monthly ? `, Abos ${eur(monthly)} im Monat` : ""}` : "Willkommen in HausLab"}><button className="btn" onClick={() => setPlan(true)}><Hammer size={18} />PC planen</button><button className="btn main" onClick={() => setAdd(true)}><Plus size={18} />Eintragen</button></Head>
     {!items.length && <Empty title="So fängst du an" action={<button className="btn main" onClick={() => setPlan(true)}><Hammer size={18} />PC planen</button>}>Am besten mit deinem Haupt-PC und seinen Teilen. Rechnungen kannst du einfach mit dem Handy fotografieren und anhängen.</Empty>}
     {items.length > 0 && <div className="two"><div className="stack">
-      <section className="stack" style={{ gap: 9 }}><h2>Läuft bald ab</h2>{soon.length ? <div className="card list">{soon.slice(0, 8).map(([i, d, t]) => <ItemRow key={i.id + t} item={i} sub={`${t} am ${day(d)}`} right={<Left date={d} />} />)}</div> : <div className="card pad mute">In nächster Zeit läuft nichts ab.</div>}</section>
+      <section className="stack" style={{ gap: 9 }}><h2>Läuft bald ab</h2>{soon.length ? <div className="card list">{soon.slice(0, 8).map(([i, d, t]) => <ItemRow key={i.id + t} item={i} sub={t === "Kündigen bis" ? `Kündigen bis zum ${day(d)}` : `${t} am ${day(d)}`} right={<Left date={d} />} />)}</div> : <div className="card pad mute">In nächster Zeit läuft nichts ab.</div>}</section>
       {low.length > 0 && <section className="stack" style={{ gap: 9 }}><h2>Filament fast leer</h2><div className="card list">{low.map((i) => <ItemRow key={i.id} item={i} sub={summary(i)} right={<span className="chip red">{i.specs.left} g</span>} />)}</div></section>}</div>
       <div className="stack">{planned.length > 0 && <section className="stack" style={{ gap: 9 }}><h2>In Planung</h2><div className="card list">{planned.map((i) => { const w = items.filter((p) => p.parent_id === i.id && p.status === "wunsch"); return <ItemRow key={i.id} item={i} sub={w.length ? `Noch ${w.length} ${w.length === 1 ? "Teil" : "Teile"} zu kaufen, ${eur(w.reduce((n, p) => n + (p.price || 0), 0))}` : "Nichts mehr zu kaufen"} />; })}</div></section>}
       <section className="stack" style={{ gap: 9 }}><h2>Zuletzt eingetragen</h2><div className="card list">{recent.map((i) => <ItemRow key={i.id} item={i} sub={summary(i) || TYPES[i.type].label} />)}</div></section></div></div>}
