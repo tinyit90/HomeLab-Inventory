@@ -1,6 +1,5 @@
 node_modules
-.next
-.env
+dist
+/data
 *.log
 .DS_Store
-/data
