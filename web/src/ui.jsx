@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { X, Copy, Check } from "lucide-react";
-import { Smartphone, Tablet, Laptop, Monitor, Tv, Disc3, Mouse, Printer, Box, Cctv, Lightbulb, Package, PcCase, Cpu, CircuitBoard, MemoryStick, Gpu, HardDrive, PlugZap, Fan, Server, Puzzle, Router, EthernetPort, Boxes, AppWindow, Cable, Spool, Pipette, Wrench } from "lucide-react";
+import { Smartphone, Tablet, Laptop, Monitor, Tv, Disc3, Mouse, Printer, Box, Cctv, Lightbulb, Package, PcCase, Cpu, CircuitBoard, MemoryStick, Gpu, HardDrive, PlugZap, Fan, Server, Puzzle, Router, EthernetPort, Boxes, AppWindow, Cable, Spool, Pipette, Wrench, Layers, Scissors, Hammer } from "lucide-react";
 import { TYPES, STATUS } from "../../shared/catalog.js";
 import { ipToInt } from "../../shared/ip.js";
 
-const ICONS = { Smartphone, Tablet, Laptop, Monitor, Tv, Disc3, Mouse, Printer, Box, Cctv, Lightbulb, Package, PcCase, Cpu, CircuitBoard, MemoryStick, Gpu, HardDrive, PlugZap, Fan, Server, Puzzle, Router, EthernetPort, Boxes, AppWindow, Cable, Spool, Pipette, Wrench };
+const ICONS = { Smartphone, Tablet, Laptop, Monitor, Tv, Disc3, Mouse, Printer, Box, Cctv, Lightbulb, Package, PcCase, Cpu, CircuitBoard, MemoryStick, Gpu, HardDrive, PlugZap, Fan, Server, Puzzle, Router, EthernetPort, Boxes, AppWindow, Cable, Spool, Pipette, Wrench, Layers, Scissors, Hammer };
 export const TypeIcon = ({ type, size = 20 }) => { const I = ICONS[TYPES[type]?.icon] || Package; return <I size={size} aria-hidden />; };
 
 export const Ctx = createContext(null);

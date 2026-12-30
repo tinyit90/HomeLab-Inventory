@@ -8,9 +8,10 @@ Läuft im eigenen Heimnetz, für PC und Handy, hell und dunkel.
 - **PC-Werkstatt:** Jedes Teil ist ein eigener Eintrag mit Rechnung und Garantie und wandert zwischen PCs und Lager.
   Neue PCs planst du leer oder aus einer Vorlage. HausLab prüft Sockel, RAM, Platz und Netzteil und rechnet die Kosten aus.
 - **Geräte:** Handys, Tablets, Laptops, Monitore, Fernseher, Player, Drucker, Peripherie, Kameras, Smart Home
+- **3D-Druck:** Drucker, Filament, Wechselwerkzeuge (Düsen, Druckplatten, Module), Werkzeuge, Zubehör und Wunschliste
 - **Netzwerk:** IP-Karte pro Netz, MAC-Adressen, FRITZ!Boxen, Switches, Proxmox, VMs. Geräte lassen sich aus der FRITZ!Box einlesen.
 - **Software & Dokumente:** Programme, Lizenzen mit Ablaufdatum, Anleitungen, PDFs
-- **Lager:** Kabel, Filament, Düsen, Ersatzteile und alte Hardware ohne Rechnung und Garantie
+- **Lager:** Kabel, Ersatzteile und alte Hardware ohne Rechnung und Garantie
 
 ## Installieren
 

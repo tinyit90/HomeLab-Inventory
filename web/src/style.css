@@ -91,3 +91,5 @@ fieldset { border:0; padding:0; margin:0; display:grid; gap:14px; min-width:0; }
   .build { grid-template-columns:1fr; } .ipmap { grid-template-columns:repeat(16,1fr); } .toast { bottom:88px; } input,select,textarea { font-size:16px; }
 }
 @media (prefers-reduced-motion:no-preference) { .btn,.nav,.tab { transition:background .12s,border-color .12s; } }
+.page > *, .stack > *, .two > * { min-width:0; }
+.tabs { min-width:0; max-width:100%; }

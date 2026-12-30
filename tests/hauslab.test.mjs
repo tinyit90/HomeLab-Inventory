@@ -72,6 +72,15 @@ test("Alte Hardware ohne Rechnung", async () => {
   assert.equal((await ok("PATCH", `/items/${i.id}`, { plan: "quatsch" })).plan, null);
 });
 
+test("3D-Druck: Wunsch passt zum Drucker und wird gekauft", async () => {
+  const printer = await ok("POST", "/items", { type: "drucker3d", name: "Drucker" });
+  const m = await ok("POST", "/items", { type: "modul", name: "Cutting Module Kit", status: "wunsch", parent_id: printer.id });
+  assert.equal(m.status, "wunsch");
+  const got = await ok("PATCH", `/items/${m.id}`, { status: "lager" });
+  assert.equal(got.parent_id, printer.id);
+  assert.ok((await ok("GET", `/items/${m.id}/history`)).some((h) => h.text === "Zugeordnet zu: Drucker"));
+});
+
 test("Dateien", async () => {
   const it = await ok("POST", "/items", { type: "tv", name: "TV" });
   const f = await ok("POST", `/files?item=${it.id}&kind=rechnung&name=${encodeURIComponent("../../böse „1“.pdf")}`, new TextEncoder().encode("%PDF"), { "Content-Type": "application/pdf" });

@@ -79,8 +79,8 @@ export function createStore(db) {
     db.save("items", row);
     if (!old) log(itemId, "Angelegt");
     if ((old?.parent_id || null) !== parentId) {
-      if (old?.parent_id) log(itemId, `Ausgebaut aus: ${getItem(old.parent_id)?.name ?? "?"}`);
-      if (parentId) log(itemId, `Eingebaut in: ${parent.name}`);
+      if (old?.parent_id) log(itemId, `${def.part ? "Ausgebaut aus" : "Nicht mehr zugeordnet zu"}: ${getItem(old.parent_id)?.name ?? "?"}`);
+      if (parentId) log(itemId, `${def.part ? "Eingebaut in" : "Zugeordnet zu"}: ${parent.name}`);
     }
     if (old && old.status !== status) log(itemId, `Status: ${STATUS[status]}`);
     if (patch.device_ids) setLinks(itemId, patch.device_ids);

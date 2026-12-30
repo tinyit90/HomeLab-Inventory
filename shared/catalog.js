@@ -9,7 +9,7 @@ const SOCKETS = ["AM4", "AM5", "LGA1150", "LGA1151", "LGA1200", "LGA1700", "LGA1
 const RAM = ["DDR3", "DDR4", "DDR5"];
 const BOARD_SIZES = ["Mini-ITX", "Micro-ATX", "ATX", "E-ATX"];
 
-export const STATUS = { aktiv: "In Benutzung", lager: "Im Lager", geplant: "Geplant", wunsch: "Wunschteil", defekt: "Defekt", verkauft: "Verkauft / weg" };
+export const STATUS = { aktiv: "In Benutzung", lager: "Im Lager", geplant: "Geplant", wunsch: "Gewünscht", defekt: "Defekt", verkauft: "Verkauft / weg" };
 
 // Für alte Hardware ohne Rechnung und Garantie
 export const CONDITIONS = { ok: "Funktioniert", teils: "Funktioniert teilweise", unbekannt: "Nicht getestet", kaputt: "Kaputt" };
@@ -18,6 +18,7 @@ export const PLANS = { behalten: "Behalten", ersatzteile: "Für Ersatzteile", ve
 export const AREAS = {
   geraete: "Geräte",
   werkstatt: "PC-Werkstatt",
+  druck3d: "3D-Druck",
   netzwerk: "Netzwerk",
   software: "Software",
   lager: "Lager",
@@ -33,7 +34,6 @@ export const TYPES = {
   player: { area: "geraete", label: "DVD-/Blu-ray-Player", plural: "DVD- & Blu-ray-Player", icon: "Disc3", fields: [pick("format", "Spielt ab", ["DVD", "Blu-ray", "4K Ultra HD Blu-ray"]), f("ports", "Anschlüsse")] },
   peripherie: { area: "geraete", label: "Peripherie", plural: "Peripherie", icon: "Mouse", fields: [hint("what", "Was ist es?", ["Tastatur", "Maus", "Headset", "Webcam", "Mikrofon", "Lautsprecher", "USB-Hub", "Controller"]), hint("connection", "Verbindung", ["USB", "Funk", "Bluetooth", "Klinke"]), f("battery", "Akku / Batterie")] },
   drucker: { area: "geraete", label: "Drucker", plural: "Drucker", icon: "Printer", fields: [pick("tech", "Technik", ["Tinte", "Laser", "Etiketten"]), f("ink", "Patronen / Toner")] },
-  drucker3d: { area: "geraete", label: "3D-Drucker", plural: "3D-Drucker", icon: "Box", fields: [f("volume", "Bauraum"), num("nozzle", "Aktuelle Düse", "mm"), f("firmware", "Firmware"), f("mods", "Umbauten")] },
   kamera: { area: "geraete", label: "Kamera", plural: "Kameras", icon: "Cctv", fields: [f("platform", "App / Plattform"), hint("power", "Strom", ["Netzteil", "Akku", "Solar", "PoE"]), num("sd", "microSD-Karte", "GB"), hint("local", "RTSP / ONVIF", ["ja", "nein"])] },
   smarthome: { area: "geraete", label: "Smart Home", plural: "Smart Home", icon: "Lightbulb", fields: [hint("radio", "Funk", ["WLAN", "Zigbee", "Thread", "Matter", "DECT"]), f("hub", "Zentrale / App"), f("battery", "Batterie")] },
   geraet: { area: "geraete", label: "Sonstiges Gerät", plural: "Sonstige Geräte", icon: "Package", fields: [] },
@@ -50,6 +50,15 @@ export const TYPES = {
   case: { area: "werkstatt", part: true, label: "Gehäuse", plural: "Gehäuse", icon: "Server", fields: [f("boards", "Passende Mainboards", "multi", { options: BOARD_SIZES }), num("gpu_max", "Max. GPU-Länge", "mm"), num("cooler_max", "Max. Kühlerhöhe", "mm")] },
   extra: { area: "werkstatt", part: true, label: "Weiteres Teil", plural: "Weitere Teile", icon: "Puzzle", fields: [hint("what", "Was ist es?", ["Gehäuselüfter", "Netzwerkkarte", "Soundkarte", "WLAN-Karte", "RAID-Controller"])] },
 
+  // 3D-Druck
+  drucker3d: { area: "druck3d", label: "3D-Drucker", plural: "3D-Drucker", icon: "Box", fields: [f("volume", "Bauraum"), num("nozzle", "Aktuelle Düse", "mm"), f("firmware", "Firmware"), f("mods", "Umbauten")] },
+  filament: { area: "druck3d", stock: true, label: "Filament", plural: "Filament", icon: "Spool", fields: [hint("material", "Material", ["PLA", "PLA+", "PETG", "ABS", "ASA", "TPU"]), f("color", "Farbe"), num("total", "Volle Rolle", "g"), num("left", "Noch drauf", "g"), num("temp", "Drucktemperatur", "°C")] },
+  duese: { area: "druck3d", stock: true, label: "Düse (Nozzle)", plural: "Düsen (Nozzles)", icon: "Pipette", fields: [num("diameter", "Durchmesser", "mm"), hint("material", "Material", ["Messing", "Stahl gehärtet", "Edelstahl", "Wolframkarbid"]), hint("flow", "Durchfluss", ["Standard", "High Flow"]), num("count", "Anzahl", "Stück")] },
+  platte: { area: "druck3d", stock: true, label: "Druckplatte", plural: "Druckplatten", icon: "Layers", fields: [hint("surface", "Oberfläche", ["PEI strukturiert", "PEI glatt", "Glas", "Carbon-Optik"]), f("size", "Größe"), f("good_for", "Gut für Material"), num("count", "Anzahl", "Stück")] },
+  modul: { area: "druck3d", stock: true, label: "Wechselmodul", plural: "Wechselmodule", icon: "Scissors", fields: [hint("kind", "Art", ["Schneidmodul (Cutting Module)", "Lasermodul", "Stiftmodul", "Werkzeugkopf", "Hotend"]), f("contents", "Was ist dabei?"), f("consumables", "Verschleißteile (z. B. Klingen)")] },
+  werkzeug3d: { area: "druck3d", stock: true, label: "Werkzeug", plural: "Werkzeuge", icon: "Hammer", fields: [hint("what", "Was ist es?", ["Spachtel", "Seitenschneider", "Entgrater", "Messschieber", "Düsenreiniger", "Inbusschlüssel", "Pinzette"]), num("count", "Anzahl", "Stück")] },
+  zubehoer3d: { area: "druck3d", stock: true, label: "Zubehör", plural: "Zubehör", icon: "Package", fields: [hint("what", "Was ist es?", ["Filamenttrockner", "Materialwechsler", "Trockenmittel", "Klebestift", "Schmierfett", "Gehäuse", "Leere Spule"]), num("count", "Anzahl", "Stück")] },
+
   // Netzwerk
   fritz: { area: "netzwerk", label: "FRITZ!Box / Repeater", plural: "FRITZ!Boxen & Repeater", icon: "Router", fields: [pick("role", "Rolle", ["Router / Mesh Master", "Mesh Repeater (LAN)", "Mesh Repeater (WLAN)", "IP-Client", "Ersatzgerät"]), f("os", "FRITZ!OS"), f("ssid", "WLAN-Name"), f("saved", "Letzte Sicherung", "date")] },
   switch: { area: "netzwerk", label: "Switch", plural: "Switches", icon: "EthernetPort", fields: [num("ports", "Ports"), pick("poe", "PoE", ["ja", "nein"]), hint("speed", "Tempo", ["100 Mbit/s", "1 Gbit/s", "2,5 Gbit/s", "10 Gbit/s"]), f("firmware", "Firmware")] },
@@ -60,10 +69,8 @@ export const TYPES = {
   software: { area: "software", label: "Programm", plural: "Programme", icon: "AppWindow", fields: [f("version", "Version"), pick("license", "Lizenz", ["Kostenlos", "Kauf", "Abo"]), f("expires", "Läuft ab / verlängert sich", "date"), pick("interval", "Zahlung", ["einmalig", "monatlich", "jährlich"]), num("seats", "Geräte erlaubt"), f("key_ref", "Schlüssel liegt in", "text", { placeholder: "z. B. Password Depot → Office" }), f("account", "Konto / E-Mail"), f("winget", "winget-ID", "text", { copy: true })] },
 
   // Lager
-  kabel: { area: "lager", label: "Kabel", plural: "Kabel", icon: "Cable", fields: [hint("kind", "Art", ["LAN Cat 6", "LAN Cat 6a", "LAN Cat 7", "HDMI", "DisplayPort", "USB-C", "USB-A", "SATA", "Strom"]), num("length", "Länge", "m"), f("color", "Farbe"), num("count", "Anzahl", "Stück"), f("from", "Von"), f("to", "Nach")] },
-  filament: { area: "lager", label: "Filament", plural: "Filament", icon: "Spool", fields: [hint("material", "Material", ["PLA", "PLA+", "PETG", "ABS", "ASA", "TPU"]), f("color", "Farbe"), num("total", "Volle Rolle", "g"), num("left", "Noch drauf", "g"), num("temp", "Drucktemperatur", "°C")] },
-  duese: { area: "lager", label: "Düse", plural: "Düsen", icon: "Pipette", fields: [num("diameter", "Durchmesser", "mm"), hint("material", "Material", ["Messing", "Stahl gehärtet", "Edelstahl"]), num("count", "Anzahl", "Stück"), f("fits", "Passt zu")] },
-  ersatz: { area: "lager", label: "Ersatzteil / Zubehör", plural: "Ersatzteile & Zubehör", icon: "Wrench", fields: [num("count", "Anzahl", "Stück"), f("fits", "Passt zu")] },
+  kabel: { area: "lager", stock: true, label: "Kabel", plural: "Kabel", icon: "Cable", fields: [hint("kind", "Art", ["LAN Cat 6", "LAN Cat 6a", "LAN Cat 7", "HDMI", "DisplayPort", "USB-C", "USB-A", "SATA", "Strom"]), num("length", "Länge", "m"), f("color", "Farbe"), num("count", "Anzahl", "Stück"), f("from", "Von"), f("to", "Nach")] },
+  ersatz: { area: "lager", stock: true, label: "Ersatzteil / Zubehör", plural: "Ersatzteile & Zubehör", icon: "Wrench", fields: [num("count", "Anzahl", "Stück"), f("fits", "Passt zu")] },
 };
 
 // Plätze in einem selbstgebauten PC, in Einbau-Reihenfolge

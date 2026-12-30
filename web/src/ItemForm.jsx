@@ -23,7 +23,7 @@ export function ItemForm({ initial, types, onClose, onSaved }) {
   if (!f.type) return <Dialog title="Was möchtest du eintragen?" onClose={onClose}><div className="pickgrid">{types.map((t) => <button key={t} onClick={() => set("type", t)}><TypeIcon type={t} />{TYPES[t].label}</button>)}</div></Dialog>;
 
   const others = data.items.filter((i) => i.id !== f.id && i.status !== "verkauft");
-  const software = def.area === "software", stock = def.area === "lager";
+  const software = def.area === "software", stock = !!def.stock, fits = stock && def.area === "druck3d", printers = data.items.filter((i) => i.type === "drucker3d" && i.id !== f.id);
   const save = async () => {
     const body = { ...f };
     // Unveränderten Status weglassen: dann passt ihn der Server beim Ein- und Ausbau an
@@ -51,9 +51,10 @@ export function ItemForm({ initial, types, onClose, onSaved }) {
           {!software && <div className="field"><Field label="Garantie bis"><input type="date" value={f.warranty_until} onChange={on("warranty_until")} /></Field>{f.bought_at && <div className="row" style={{ gap: 6 }}>{[2, 3, 5].map((n) => <button type="button" key={n} className="btn sm bare" onClick={() => set("warranty_until", addYears(f.bought_at, n))}>{n} Jahre</button>)}</div>}</div>}
           {!software && <Field label="Seriennummer"><input className="mono" value={f.serial} onChange={on("serial")} /></Field>}</div>}
       </fieldset>
-      {!software && <details open={!!(f.room_id || f.parent_id || f.uplink_id)}><summary>Ort & Verbindung</summary><div className="cols">
+      {fits && <fieldset><Field label="Passt zu Drucker" hint={printers.length ? "" : "Trage zuerst deinen 3D-Drucker ein, dann kannst du ihn hier wählen."}><ItemSelect value={f.parent_id} onChange={(v) => set("parent_id", v)} items={printers} /></Field></fieldset>}
+      {!software && <details open={!!(f.room_id || (!fits && f.parent_id) || f.uplink_id)}><summary>Ort & Verbindung</summary><div className="cols">
         <Field label="Raum"><select value={f.room_id} onChange={on("room_id")}><option value="">—</option>{data.sites.map((s) => <optgroup key={s.id} label={s.name}>{data.rooms.filter((r) => r.site_id === s.id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>)}</select></Field>
-        <Field label={def.part ? "Steckt in" : f.type === "vm" ? "Läuft auf" : "Gehört zu"}><ItemSelect value={f.parent_id} onChange={(v) => set("parent_id", v)} items={others.filter((i) => (def.part || f.type === "vm" ? TYPES[i.type].build || i.type === "laptop" || (f.type === "vm" && i.type === "vm") || (f.type === "drive" && TYPES[i.type].area === "geraete") : !TYPES[i.type].part && !["software", "lager"].includes(TYPES[i.type].area)))} /></Field>
+        {!fits && <Field label={def.part ? "Steckt in" : f.type === "vm" ? "Läuft auf" : "Gehört zu"}><ItemSelect value={f.parent_id} onChange={(v) => set("parent_id", v)} items={others.filter((i) => (def.part || f.type === "vm" ? TYPES[i.type].build || i.type === "laptop" || (f.type === "vm" && i.type === "vm") || (f.type === "drive" && TYPES[i.type].area === "geraete") : !TYPES[i.type].part && !TYPES[i.type].stock && i.type !== "software"))} /></Field>}
         {!stock && !def.part && <><Field label="Im Netzwerk angeschlossen an"><ItemSelect value={f.uplink_id} onChange={(v) => set("uplink_id", v)} items={others.filter((i) => ["fritz", "switch"].includes(i.type))} /></Field><Field label="Port / WLAN"><input value={f.uplink_port} onChange={on("uplink_port")} placeholder="z. B. Port 8 oder WLAN" /></Field></>}
       </div></details>}
       <fieldset><Field label={software ? "Webseite / Download" : "Adresse im Browser"}><input value={f.url} onChange={on("url")} placeholder={software ? "https://…" : "https://192.168.178.10:8006"} /></Field><Field label="Notizen"><textarea rows={3} value={f.notes} onChange={on("notes")} /></Field></fieldset>

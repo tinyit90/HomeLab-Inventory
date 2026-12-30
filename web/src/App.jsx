@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppWindow, Archive, House, MonitorSmartphone, Network as Net, PcCase, Search as Lens, Settings as Gear } from "lucide-react";
-import { api, Ctx, Err, Field } from "./ui.jsx";
-import { AreaPage, Search, Start, Stock, Workshop } from "./Lists.jsx";
+import { AppWindow, Archive, Box, Ellipsis, House, MonitorSmartphone, Network as Net, PcCase, Search as Lens, Settings as Gear } from "lucide-react";
+import { api, Ctx, Err, Field, go, Head } from "./ui.jsx";
+import { AreaPage, Printing, Search, Start, Stock, Workshop } from "./Lists.jsx";
 import { ItemPage } from "./ItemPage.jsx";
 import { Network } from "./Network.jsx";
 import { DocPage, Software } from "./Software.jsx";
 import { Settings } from "./Settings.jsx";
 import { TYPES } from "../../shared/catalog.js";
 
-const NAV = [["", "Übersicht", House, "Start"], ["werkstatt", "PC-Werkstatt", PcCase, "PCs"], ["geraete", "Geräte", MonitorSmartphone], ["netzwerk", "Netzwerk", Net], ["software", "Software & Dokumente", AppWindow, "Software"], ["lager", "Lager", Archive]];
+const NAV = [["", "Übersicht", House, "Start"], ["werkstatt", "PC-Werkstatt", PcCase, "PCs"], ["geraete", "Geräte", MonitorSmartphone], ["druck3d", "3D-Druck", Box], ["netzwerk", "Netzwerk", Net], ["software", "Software & Dokumente", AppWindow, "Software"], ["lager", "Lager", Archive]];
+// Am Handy ist unten Platz für sechs Punkte, der Rest liegt unter „Mehr“
+const MORE = ["software", "lager", "einstellungen"];
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* privater Modus */ } } };
 const route = () => location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
 
@@ -19,6 +21,8 @@ function Gate({ ready, onIn }) {
     {!ready && <Field label="Dein Name"><input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>}<input hidden autoComplete="username" value="hauslab" readOnly />
     <Field label={ready ? "Passwort" : "Passwort (mindestens 8 Zeichen)"}><input type="password" autoFocus={ready} required minLength={ready ? 1 : 8} autoComplete={ready ? "current-password" : "new-password"} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field><Err>{err}</Err><button className="btn main" disabled={busy}>{ready ? "Anmelden" : "Loslegen"}</button></form></div>;
 }
+
+const More = () => <><Head title="Mehr" /><div className="card list">{[...NAV.filter(([k]) => MORE.includes(k)), ["einstellungen", "Einstellungen", Gear]].map(([k, l, I]) => <button key={k} onClick={() => go("/" + k)}><span className="tile"><I size={20} /></span><span className="strong">{l}</span></button>)}</div></>;
 
 export default function App() {
   const [me, setMe] = useState(null), [data, setData] = useState(null), [fatal, setFatal] = useState(""), [path, setPath] = useState(route), [q, setQ] = useState(""), [toast, setToast] = useState(""), [theme, setThemeState] = useState(store.get("theme") || "auto"), timer = useRef();
@@ -33,9 +37,9 @@ export default function App() {
   if (!me.user || !data) return <Gate key={String(me.ready)} ready={me.ready} onIn={check} />;
   const [page, sub] = path, area = page === "eintrag" ? TYPES[data.items.find((i) => i.id === sub)?.type]?.area : page === "dokument" ? "software" : page, cur = (k) => (area === k ? "page" : undefined);
   const view = q.trim() ? <Search q={q} /> : page === "eintrag" ? <ItemPage key={sub} id={sub} /> : page === "dokument" ? <DocPage key={sub} id={sub} /> : page === "werkstatt" ? <Workshop /> : page === "netzwerk" ? <Network sub={sub} /> : page === "software" ? <Software key={sub} tab={sub} /> : page === "einstellungen" ? <Settings />
-    : page === "geraete" ? <AreaPage key={page} area={page} sub="Handys, Monitore, Fernseher, Drucker und alles andere mit Stecker" emptyText="Trage dein erstes Gerät ein. Foto und Rechnung hängst du direkt mit dem Handy an." /> : page === "lager" ? <Stock key={sub} tab={sub} /> : <Start />;
+    : page === "geraete" ? <AreaPage key={page} area={page} sub="Handys, Monitore, Fernseher, Drucker und alles andere mit Stecker" emptyText="Trage dein erstes Gerät ein. Foto und Rechnung hängst du direkt mit dem Handy an." /> : page === "druck3d" ? <Printing key={sub} tab={sub} /> : page === "mehr" ? <More /> : page === "lager" ? <Stock key={sub} tab={sub} /> : <Start />;
   return <Ctx.Provider value={ctx}><div className="shell">
     <nav className="side" aria-label="Hauptmenü"><div className="brand"><span className="logo"><House size={19} /></span>HausLab</div>{NAV.map(([k, l, I]) => <a key={k} className="nav" href={"#/" + k} aria-current={cur(k)}><I size={19} />{l}</a>)}<a className="nav" style={{ marginTop: "auto" }} href="#/einstellungen" aria-current={cur("einstellungen")}><Gear size={19} />Einstellungen</a></nav>
     <div className="content"><div className="top"><div className="in"><div className="find"><Lens size={18} aria-hidden /><input type="search" aria-label="Alles durchsuchen" placeholder="Gerät, IP, Seriennummer …" value={q} onChange={(e) => setQ(e.target.value)} /></div><a className="ico" style={{ width: 42, height: 42 }} href="#/einstellungen" aria-label="Einstellungen"><Gear size={20} /></a></div></div><main className="page">{view}</main></div>
-    <nav className="bottom" aria-label="Menü">{NAV.map(([k, l, I, short]) => <a key={k} href={"#/" + k} aria-current={cur(k)}><I size={21} />{short || l}</a>)}</nav></div>{toast && <div className="toast" role="status">{toast}</div>}</Ctx.Provider>;
+    <nav className="bottom" aria-label="Menü">{NAV.filter(([k]) => !MORE.includes(k)).map(([k, l, I, short]) => <a key={k} href={"#/" + k} aria-current={cur(k)}><I size={21} />{short || l}</a>)}<a href="#/mehr" aria-current={page === "mehr" || MORE.includes(area) ? "page" : undefined}><Ellipsis size={21} />Mehr</a></nav></div>{toast && <div className="toast" role="status">{toast}</div>}</Ctx.Provider>;
 }
