@@ -79,8 +79,17 @@ export function Brand({ name }) {
   const { data } = useApp();
   return name ? <span className="chip brandchip"><i style={{ background: brandColor(name, data.brands) }} />{name}</span> : null;
 }
+// true = online, false = keine Antwort, null = wird nicht geprüft
+export function onlineOf(data, online, itemId) {
+  const l = data.addresses.filter((a) => a.item_id === itemId && online?.[a.id] !== undefined);
+  return l.length ? l.some((a) => online[a.id]) : null;
+}
+export function Dot({ on, text }) {
+  return on == null ? null : <span className="row small mute" style={{ gap: 6, display: "inline-flex" }} title={on ? "online" : "keine Antwort"}><i className={"dot " + (on ? "on" : "off")} role="img" aria-label={on ? "online" : "keine Antwort"} />{text && (on ? "online" : "keine Antwort")}</span>;
+}
 export function ItemRow({ item, sub, right }) {
-  return <button onClick={() => go(`/eintrag/${item.id}`)}><span className="tile"><TypeIcon type={item.type} /></span><span className="grow"><span className="strong any">{item.name}</span> <Brand name={item.brand} />{sub && <span className="mute small any" style={{ display: "block" }}>{sub}</span>}</span>{right}</button>;
+  const { data, online } = useApp();
+  return <button onClick={() => go(`/eintrag/${item.id}`)}><span className="tile"><TypeIcon type={item.type} /></span><span className="grow"><span className="strong any">{item.name}</span> <Brand name={item.brand} /> <Dot on={onlineOf(data, online, item.id)} />{item.lent_to && <span className="chip amber">bei {item.lent_to}</span>}{sub && <span className="mute small any" style={{ display: "block" }}>{sub}</span>}</span>{right}</button>;
 }
 export function ItemSelect({ value, onChange, items, empty = "—" }) {
   return <select value={value || ""} onChange={(e) => onChange(e.target.value)}><option value="">{empty}</option>{Object.keys(TYPES).map((t) => { const l = items.filter((i) => i.type === t); return l.length > 0 && <optgroup key={t} label={TYPES[t].plural}>{l.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>; })}</select>;

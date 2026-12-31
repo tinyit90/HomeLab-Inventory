@@ -1,0 +1,37 @@
+import React, { useRef, useState } from "react";
+import { ImageUp, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { summary, TYPES } from "../../shared/catalog.js";
+import { api, Dialog, Empty, Err, Field, go, Head, ItemSelect, onlineOf, placeOf, SaveButtons, TypeIcon, useAction, useApp } from "./ui.jsx";
+
+const OK = ["image/png", "image/jpeg", "image/webp"];
+function PlanForm({ initial, onClose }) {
+  const { data } = useApp(), { run, err, busy, setErr } = useAction(), [f, setF] = useState({ name: "", ...initial, site_id: initial.site_id || "" }), [file, setFile] = useState(null);
+  const save = async () => {
+    if (!f.id && !file) return setErr("Bitte ein Bild vom Grundriss auswählen.");
+    if (file && !OK.includes(file.type)) return setErr("Bitte ein Bild (JPG oder PNG) nehmen. Aus einem PDF machst du am einfachsten einen Screenshot.");
+    const r = await run(async () => { const p = await api(f.id ? "PATCH" : "POST", `/plans${f.id ? "/" + f.id : ""}`, f); if (file) { const old = data.files.filter((x) => x.plan_id === p.id); await api("POST", `/files?${new URLSearchParams({ plan: p.id, name: file.name })}`, file, { "Content-Type": file.type }); for (const x of old) await api("DELETE", `/files/${x.id}`); } return p; });
+    if (r) { onClose(); go(`/plan/${r.id}`); }
+  };
+  return <Dialog title={f.id ? "Plan bearbeiten" : "Grundriss hinzufügen"} onClose={onClose} onSubmit={save} footer={<SaveButtons onClose={onClose} busy={busy} />}><div className="cols"><Field label="Name *"><input autoFocus required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="z. B. Wohnung 1" /></Field><Field label="Wohnung"><select value={f.site_id} onChange={(e) => setF({ ...f, site_id: e.target.value })}><option value="">—</option>{data.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field></div><Field label={f.id ? "Anderes Bild (die Geräte bleiben, wo sie sind)" : "Bild vom Grundriss *"} hint="Ein Foto vom Mietplan oder eine Zeichnung auf Karopapier reicht."><input type="file" accept={OK.join(",")} onChange={(e) => setFile(e.target.files[0])} /></Field><Err>{err}</Err></Dialog>;
+}
+
+export function PlanPage({ id }) {
+  const { data, online } = useApp(), { run, err } = useAction(), [form, setForm] = useState(null), [placing, setPlacing] = useState(""), [sel, setSel] = useState(null), [zoom, setZoom] = useState(1), [drag, setDrag] = useState(null), box = useRef(null), moved = useRef(false);
+  const plan = data.plans.find((p) => p.id === id) || data.plans[0], img = plan && data.files.find((f) => f.plan_id === plan.id), pins = plan ? data.pins.filter((p) => p.plan_id === plan.id) : [], item = (x) => data.items.find((i) => i.id === x), clamp = (n) => Math.min(1, Math.max(0, n));
+  const at = (e) => { const r = box.current.getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) }; };
+  const put = (itemId, pos) => run(() => api("POST", "/pins", { plan_id: plan.id, item_id: itemId, ...pos }));
+  const place = async (e) => { if (!placing) return setSel(null); const p = placing; setPlacing(""); if (await put(p, at(e))) setSel(p); };
+  const down = (e, p) => { e.stopPropagation(); if (e.button) return; e.currentTarget.setPointerCapture(e.pointerId); moved.current = false; setDrag({ id: p.item_id, x: p.x, y: p.y, sx: e.clientX, sy: e.clientY }); };
+  const move = (e) => { if (!drag || (!moved.current && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6)) return; moved.current = true; setDrag({ ...drag, ...at(e) }); };
+  const up = async () => { const d = drag; if (d && moved.current) await put(d.id, { x: d.x, y: d.y }); setDrag(null); };
+  const free = data.items.filter((i) => !["verkauft", "wunsch", "geplant"].includes(i.status) && !TYPES[i.type].part && !["software", "vm"].includes(i.type) && !pins.some((p) => p.item_id === i.id)), cur = sel && pins.some((p) => p.item_id === sel) && item(sel);
+  return <><Head title="Hausplan" sub="Wo steht was?"><button className={"btn" + (plan ? "" : " main")} onClick={() => setForm({})}><ImageUp size={18} />Grundriss</button></Head>
+    {data.plans.length > 1 && <div className="tabs">{data.plans.map((p) => <button key={p.id} className="tab" aria-pressed={p.id === plan.id} onClick={() => { setSel(null); go(`/plan/${p.id}`); }}>{p.name}</button>)}</div>}<Err>{err}</Err>
+    {!plan ? <Empty title="Noch kein Grundriss">Lade für jede Wohnung ein Bild hoch. Ein Foto vom Mietplan oder eine Skizze reicht. Danach setzt du deine Geräte darauf.</Empty> : <>
+      <div className="card pad row wrap between"><div className="row grow" style={{ minWidth: 230 }}><div className="grow"><ItemSelect value={placing} onChange={(v) => { setPlacing(v); setSel(null); }} items={free} empty="Gerät auswählen und platzieren…" /></div>{placing && <button className="ico" aria-label="Abbrechen" onClick={() => setPlacing("")}><X size={18} /></button>}</div><div className="row" style={{ gap: 0 }}><button className="ico" aria-label="Kleiner" disabled={zoom <= 1} onClick={() => setZoom(zoom - 0.5)}><Minus size={18} /></button><button className="ico" aria-label="Größer" disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.5)}><Plus size={18} /></button><button className="ico" aria-label="Plan bearbeiten" onClick={() => setForm(plan)}><Pencil size={18} /></button><button className="ico" aria-label="Plan löschen" onClick={() => confirm(`Plan „${plan.name}“ löschen? Die Geräte bleiben erhalten.`) && run(() => api("DELETE", `/plans/${plan.id}`))}><Trash2 size={18} /></button></div></div>
+      {placing && <div className="note blue">Klicke jetzt auf die Stelle, an der „{item(placing)?.name}“ steht.</div>}
+      {cur && <div className="card pad row wrap between"><div><div className="strong any">{cur.name}</div><div className="small mute any">{[TYPES[cur.type].label, placeOf(data, cur.room_id), data.addresses.find((a) => a.item_id === cur.id && a.ip)?.ip, summary(cur)].filter(Boolean).join(" · ")}</div></div><div className="row"><button className="btn sm" onClick={() => go(`/eintrag/${cur.id}`)}>Öffnen</button><button className="btn sm bare" onClick={() => run(() => api("DELETE", `/pins/${cur.id}`)).then(() => setSel(null))}>Vom Plan nehmen</button></div></div>}
+      {img ? <div className="card" style={{ overflow: "auto", maxHeight: "75vh" }}><div ref={box} className="plan" style={{ width: `${zoom * 100}%`, cursor: placing ? "crosshair" : undefined }} onClick={place}><img src={`/api/files/${img.id}`} alt={`Grundriss ${plan.name}`} draggable={false} />{pins.map((p) => { const i = item(p.item_id), pos = drag?.id === p.item_id ? drag : p, on = onlineOf(data, online, p.item_id); return i && <button key={p.item_id} className="pin" aria-pressed={sel === i.id} style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%` }} title={i.name} aria-label={i.name} onPointerDown={(e) => down(e, p)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onClick={(e) => { e.stopPropagation(); if (!moved.current) setSel(i.id); }}><TypeIcon type={i.type} size={17} />{on != null && <i className={on ? "on" : "off"} />}<span>{i.name}</span></button>; })}</div></div> : <Empty title="Zu diesem Plan fehlt das Bild" />}
+      {pins.length > 0 && <p className="small mute">Zum Verschieben ziehst du ein Gerät an die neue Stelle.</p>}</>}
+    {form && <PlanForm initial={form} onClose={() => setForm(null)} />}</>;
+}

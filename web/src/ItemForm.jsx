@@ -17,7 +17,7 @@ const addYears = (date, n) => { const [y, m, d] = date.split("-").map(Number); c
 
 export function ItemForm({ initial, types, onClose, onSaved }) {
   const { data } = useApp(), { run, err, busy } = useAction(), isNew = !initial.id;
-  const [f, setF] = useState(() => ({ name: "", brand: "", model: "", serial: "", status: "aktiv", bought_at: "", price: "", shop: "", warranty_until: "", url: "", notes: "", room_id: "", parent_id: "", uplink_id: "", uplink_port: "", legacy: 0, year: "", condition: "", plan: "", device_ids: [], ...Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, v ?? ""])), specs: { ...initial.specs } }));
+  const [f, setF] = useState(() => ({ name: "", brand: "", model: "", serial: "", status: "aktiv", bought_at: "", price: "", shop: "", warranty_until: "", url: "", notes: "", room_id: "", parent_id: "", uplink_id: "", uplink_port: "", legacy: 0, year: "", condition: "", plan: "", power_w: "", power_h: "", standby_w: "", device_ids: [], ...Object.fromEntries(Object.entries(initial).map(([k, v]) => [k, v ?? ""])), specs: { ...initial.specs } }));
   const set = (k, v) => setF((p) => ({ ...p, [k]: v })), on = (k) => (e) => set(k, e.target.value);
   const def = TYPES[f.type];
 
@@ -58,6 +58,7 @@ export function ItemForm({ initial, types, onClose, onSaved }) {
         {!fits && <Field label={def.part ? "Steckt in" : f.type === "vm" ? "Läuft auf" : "Gehört zu"}><ItemSelect value={f.parent_id} onChange={(v) => set("parent_id", v)} items={others.filter((i) => (def.part || f.type === "vm" ? TYPES[i.type].build || i.type === "laptop" || (f.type === "vm" && i.type === "vm") || (f.type === "drive" && TYPES[i.type].area === "geraete") : !TYPES[i.type].part && !TYPES[i.type].stock && i.type !== "software"))} /></Field>}
         {!stock && !def.part && <><Field label="Im Netzwerk angeschlossen an"><ItemSelect value={f.uplink_id} onChange={(v) => set("uplink_id", v)} items={others.filter((i) => ["fritz", "switch"].includes(i.type))} /></Field><Field label="Port / WLAN"><input value={f.uplink_port} onChange={on("uplink_port")} placeholder="z. B. Port 8 oder WLAN" /></Field></>}
       </div></details>}
+      {!software && !stock && !def.part && f.type !== "vm" && <details open={!!(f.power_w || f.standby_w)}><summary>Strom</summary><div className="cols"><Field label="Verbrauch im Betrieb (W)"><input inputMode="decimal" value={f.power_w} onChange={on("power_w")} /></Field><Field label="Stunden pro Tag an" hint={["server", "fritz", "switch", "kamera"].includes(f.type) ? "Läuft es immer, trag 24 ein." : ""}><input inputMode="decimal" value={f.power_h} onChange={on("power_h")} /></Field><Field label="Verbrauch im Standby (W)"><input inputMode="decimal" value={f.standby_w} onChange={on("standby_w")} /></Field></div></details>}
       <fieldset><Field label={software ? "Webseite / Download" : "Adresse im Browser"}><input value={f.url} onChange={on("url")} placeholder={software ? "https://…" : "https://192.168.178.10:8006"} /></Field><Field label="Notizen"><textarea rows={3} value={f.notes} onChange={on("notes")} /></Field></fieldset>
       <Err>{err}</Err>
     </Dialog>

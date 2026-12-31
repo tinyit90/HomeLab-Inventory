@@ -14,6 +14,9 @@ Läuft im eigenen Heimnetz, für PC und Handy, hell und dunkel.
 - **Lager:** Kabel, Ersatzteile und alte Hardware ohne Rechnung und Garantie
 
 - **Drucken:** Inventar-, Versicherungs- und IP-Listen, Anleitungen und Etiketten mit QR-Code
+- **Hausplan:** Geräte auf dem Grundriss, mit Online-Anzeige
+- **Alltag:** Verleihen, Stromkosten, Wartungsplan, Druck-Tagebuch, PC-Vergleich und Text für Verkaufsanzeigen
+- **Nachrichten aufs Handy** über ntfy
 - **Eigene Kategorien** mit eigenen Feldern und Farben für Marken
 
 ## Installieren
@@ -57,10 +60,25 @@ docker compose up -d
 
 HausLab liest nur und speichert das Passwort nicht. Der Server muss die Box im Netzwerk erreichen können.
 
+## Proxmox einlesen
+
+1. Rechenzentrum → Rechte → API-Token → Hinzufügen, Privilegien-Trennung anlassen. Das Secret in den Passwortmanager legen.
+2. Rechenzentrum → Rechte → Hinzufügen → API-Token-Berechtigung: Pfad `/`, Rolle `PVEAuditor` (nur lesen).
+3. In HausLab unter Netzwerk → Boxen, Switches & Server auf „Proxmox einlesen“. Beim ersten Mal den Fingerabdruck vergleichen.
+
+HausLab merkt sich Adresse, Token-ID und Fingerabdruck, aber nicht das Secret.
+
+## Nachrichten und Online-Anzeige
+
+- Nachrichten laufen über [ntfy](https://ntfy.sh) oder einen eigenen ntfy-Server und enthalten Namen und Termin des Eintrags.
+  Ein Zugangstoken für ntfy liegt in der Datenbank und damit auch in den Sicherungen.
+- Die Online-Anzeige fragt alle 5 Minuten die eingetragenen IPs an. Manche Geräte antworten im Schlafmodus nicht.
+  Haben zwei Netze denselben Adressbereich, geht sie nur für das Netz, in dem der Server steht.
+
 ## Sicherheit
 
 - Nur im Heimnetz oder über VPN betreiben. Die App ist nicht dafür gedacht, offen im Internet zu stehen.
-- HausLab speichert keine fremden Passwörter und Lizenzschlüssel, nur den Hinweis, wo sie liegen.
+- HausLab speichert keine Passwörter für FRITZ!Box, Proxmox oder Programme und keine Lizenzschlüssel, nur den Hinweis, wo sie liegen.
 - **Passwort vergessen:** `docker compose exec hauslab node server/reset-password.js`, danach die Seite öffnen und ein neues festlegen.
 
 ## Entwickeln

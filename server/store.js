@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import { TYPES, STATUS, CONDITIONS, PLANS, CUSTOM_AREAS, registerTypes } from "../shared/catalog.js";
 import { parseCidr, normalizeIp, normalizeMac, inCidr } from "../shared/ip.js";
+import { isoToday } from "../shared/due.js";
 import { compareHosts } from "./fritz-merge.js";
 
 export class UserError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
@@ -79,6 +80,7 @@ export function createStore(db) {
     if (m.price != null && m.price !== "" && (price == null || price < 0)) throw new UserError("Preis: Bitte eine Zahl eintragen.");
     const year = number(m.year), legacy = m.legacy && def.area !== "software" ? 1 : 0;
     if (m.year != null && m.year !== "" && !(Number.isInteger(year) && year >= 1950 && year <= new Date().getFullYear() + 1)) throw new UserError("Baujahr: Bitte ein Jahr wie 2012 eintragen.");
+    const amount = (k, label, max) => { const n = number(m[k]); if (m[k] != null && m[k] !== "" && (n == null || n < 0 || n > max)) throw new UserError(`${label}: Bitte eine Zahl${max < 100 ? ` bis ${max}` : ""} eintragen.`); return n; };
     const itemId = old?.id || text(m.id, 64) || newId();
 
     let parentId = m.parent_id || null, status = m.status || "aktiv";
@@ -99,6 +101,8 @@ export function createStore(db) {
       room_id: exists("rooms", m.room_id) ? m.room_id : null, parent_id: parentId,
       uplink_id: exists("items", m.uplink_id) ? m.uplink_id : null, uplink_port: text(m.uplink_port),
       bought_at: date(m.bought_at, "Gekauft am"), price, shop: text(m.shop), warranty_until: date(m.warranty_until, "Garantie bis"),
+      lent_to: text(m.lent_to), lent_at: text(m.lent_to) ? date(m.lent_at, "Verliehen am") || isoToday() : null, lent_until: text(m.lent_to) ? date(m.lent_until, "Rückgabe bis") : null,
+      power_w: amount("power_w", "Verbrauch", 1e5), power_h: amount("power_h", "Stunden pro Tag", 24), standby_w: amount("standby_w", "Standby", 1e5),
       legacy, year, condition: Object.hasOwn(CONDITIONS, m.condition ?? "") ? m.condition : null, plan: Object.hasOwn(PLANS, m.plan ?? "") ? m.plan : null,
       url: text(m.url, 2000), notes: text(m.notes, 20000), specs: JSON.stringify(cleanSpecs(m.type, m.specs)),
       created_at: old?.created_at || now(), updated_at: now(),
@@ -110,6 +114,7 @@ export function createStore(db) {
       if (parentId) log(itemId, `${def.part ? "Eingebaut in" : "Zugeordnet zu"}: ${parent.name}`);
     }
     if (old && old.status !== status) log(itemId, `Status: ${STATUS[status]}`);
+    if ((old?.lent_to || null) !== row.lent_to) log(itemId, row.lent_to ? `Verliehen an: ${row.lent_to}` : `Zurück von: ${old.lent_to}`);
     if (patch.device_ids) setLinks(itemId, patch.device_ids);
     return getItem(itemId);
   }
@@ -155,14 +160,47 @@ export function createStore(db) {
     return pc;
   }
 
+  const setting = (key) => { const v = db.get("SELECT value FROM settings WHERE key = ?", key); return v ? JSON.parse(v.value) : null; };
+  const setSetting = (key, value) => db.run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
+  const typed = (id, type) => (id && getItem(id)?.type === type ? id : null);
+
+  // Druck-Tagebuch: zieht verbrauchtes Filament ab und gibt es beim Ändern oder Löschen zurück
+  function spool(id, delta) {
+    const f = getItem(id);
+    if (!f) return 0;
+    const left = f.specs.left ?? f.specs.total;
+    if (left == null) return 0;
+    const next = Math.max(0, Math.round((left + delta) * 10) / 10);
+    db.run("UPDATE items SET specs = ?, updated_at = ? WHERE id = ?", JSON.stringify({ ...f.specs, left: next }), now(), id);
+    return Math.round((left - next) * 10) / 10;
+  }
+  const refund = (id) => { for (const u of JSON.parse(db.get("SELECT uses FROM prints WHERE id = ?", id)?.uses || "[]")) if (u.taken) spool(u.id, u.taken); };
+
   const simple = {
+    plans: (b) => ({ name: text(b.name) || fail("Bitte einen Namen eintragen."), site_id: exists("sites", b.site_id) ? b.site_id : null }),
+    tasks(b) {
+      const row = { item_id: need(b.item_id).id, name: text(b.name) || fail("Was soll gemacht werden?"), every_days: number(b.every_days), every_hours: number(b.every_hours), last_done: date(b.last_done, "Zuletzt erledigt") || isoToday() };
+      if (row.every_days != null && !(Number.isInteger(row.every_days) && row.every_days >= 1 && row.every_days <= 3650)) fail("Tage: Bitte eine ganze Zahl eintragen.");
+      if (row.every_hours != null && !(row.every_hours > 0)) fail("Druckstunden: Bitte eine Zahl eintragen.");
+      if (!row.every_days && !row.every_hours) fail("Trage ein, wie oft das nötig ist.");
+      return row;
+    },
+    prints(b, id) {
+      const minutes = number(b.minutes), name = text(b.name) || fail("Was hast du gedruckt?");
+      if (b.minutes != null && b.minutes !== "" && !(minutes >= 0)) fail("Druckzeit: Bitte eine Zahl eintragen.");
+      const wanted = (Array.isArray(b.uses) ? b.uses : JSON.parse(b.uses || "[]")).slice(0, 32).map((u) => ({ id: typed(u.id, "filament"), name: text(u.name, 200), grams: number(u.grams) })).filter((u) => u.id || (u.name && u.grams));
+      if (wanted.some((u) => !(u.grams > 0))) fail("Filament: Bitte das Gewicht in Gramm eintragen.");
+      const row = { name, printed_at: date(b.printed_at, "Datum") || isoToday(), printer_id: typed(b.printer_id, "drucker3d"), minutes: minutes == null ? null : Math.round(minutes), result: ["gut", "teils", "misslungen"].includes(b.result) ? b.result : "gut", notes: text(b.notes, 20000) };
+      refund(id);
+      return { ...row, uses: JSON.stringify(wanted.map((u) => (u.id ? { ...u, name: getItem(u.id).name, taken: spool(u.id, -u.grams) } : u))) };
+    },
     sites: (b) => ({ name: text(b.name) || fail("Bitte einen Namen eintragen.") }),
     rooms: (b) => ({ name: text(b.name) || fail("Bitte einen Namen eintragen."), site_id: exists("sites", b.site_id) ? b.site_id : fail("Bitte eine Wohnung wählen.") }),
     docs: (b) => ({ title: text(b.title) || fail("Bitte einen Titel eintragen."), body: String(b.body ?? "").slice(0, 500000), updated_at: now() }),
     networks(b, id) {
       const net = parseCidr(b.cidr);
       if (!net) fail("Der Adressbereich ist ungültig. Beispiel: 192.168.178.0/24");
-      const row = { name: text(b.name) || fail("Bitte einen Namen eintragen."), cidr: net.cidr, vlan: number(b.vlan), notes: text(b.notes, 5000), site_id: exists("sites", b.site_id) ? b.site_id : null };
+      const row = { name: text(b.name) || fail("Bitte einen Namen eintragen."), cidr: net.cidr, vlan: number(b.vlan), notes: text(b.notes, 5000), site_id: exists("sites", b.site_id) ? b.site_id : null, monitor: b.monitor ? 1 : 0 };
       for (const [k, label] of [["gateway", "Router-IP"], ["dhcpFrom", "DHCP von"], ["dhcpTo", "DHCP bis"]]) {
         row[k] = null;
         if (!text(b[k])) continue;
@@ -172,6 +210,10 @@ export function createStore(db) {
       if (row.vlan != null && !(Number.isInteger(row.vlan) && row.vlan >= 1 && row.vlan <= 4094)) fail("Die VLAN-ID muss zwischen 1 und 4094 liegen.");
       const outside = db.all("SELECT ip FROM addresses WHERE network_id = ? AND ip IS NOT NULL", id).filter((a) => !inCidr(a.ip, net.cidr));
       if (outside.length) fail(`${outside.length} eingetragene IP(s) lägen außerhalb des neuen Bereichs, z. B. ${outside[0].ip}.`);
+      if (row.monitor) {
+        const other = db.all("SELECT * FROM networks WHERE monitor = 1 AND id <> ?", id).find((o) => { const n = parseCidr(o.cidr); return n.start <= net.end && net.start <= n.end; });
+        if (other) fail(`Der Online-Status geht nur für eins der beiden Netze, weil „${other.name}“ denselben Adressbereich hat. Nimm das Netz, in dem der HausLab-Server steht.`);
+      }
       return row;
     },
     addresses(b, id) {
@@ -199,7 +241,9 @@ export function createStore(db) {
     return db.get(`SELECT * FROM ${table} WHERE id = ?`, id);
   }
   function removeSimple(table, id) {
-    const files = table === "docs" ? db.all("SELECT id FROM files WHERE doc_id = ?", id).map((x) => x.id) : [];
+    const owner = { docs: "doc_id", plans: "plan_id", prints: "print_id" }[table];
+    const files = owner ? db.all(`SELECT id FROM files WHERE ${owner} = ?`, id).map((x) => x.id) : [];
+    if (table === "prints") refund(id);
     if (table === "docs") db.run("DELETE FROM links WHERE source = ?", id);
     db.run(`DELETE FROM ${table} WHERE id = ?`, id);
     return files;
@@ -235,7 +279,46 @@ export function createStore(db) {
     return { created, updated, skipped: rows.length - ok.length };
   }
 
+  function setPin(planId, itemId, x, y) {
+    if (!exists("plans", planId)) fail("Plan nicht gefunden.");
+    need(itemId);
+    if (![x, y].every((n) => typeof n === "number" && n >= 0 && n <= 1)) fail("Ungültige Position.");
+    db.run("INSERT INTO pins (item_id, plan_id, x, y) VALUES (?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET plan_id = excluded.plan_id, x = excluded.x, y = excluded.y", itemId, planId, x, y);
+  }
+  function finishTask(id) {
+    const t = db.get("SELECT * FROM tasks WHERE id = ?", id) || (() => { throw new UserError("Aufgabe nicht gefunden.", 404); })();
+    db.run("UPDATE tasks SET last_done = ? WHERE id = ?", isoToday(), id);
+    log(t.item_id, `Wartung erledigt: ${t.name}`);
+  }
+
+  // Bekannte VMs erkennt HausLab an VMID und Server, sonst am Namen ohne VMID.
+  function matchGuests(guests, serverId) {
+    const vms = db.all("SELECT * FROM items WHERE type = 'vm'").map(parse), taken = new Set();
+    return guests.map((g) => {
+      const host = serverId || db.all("SELECT * FROM items WHERE type = 'server'").map(parse).find((s) => [s.name, s.specs.cluster].some((n) => n?.toLowerCase() === g.node.toLowerCase()))?.id || null;
+      const hit = vms.find((v) => !taken.has(v.id) && v.specs.vmid === g.vmid && (v.parent_id === host || !v.parent_id)) || vms.find((v) => !taken.has(v.id) && !v.specs.vmid && v.name.toLowerCase() === g.name.toLowerCase());
+      if (hit) taken.add(hit.id);
+      return { ...g, item_id: hit?.id || null, server_id: host };
+    });
+  }
+  function importGuests(guests, serverId) {
+    if (serverId && !typed(serverId, "server")) fail("Server nicht gefunden.");
+    if (!Array.isArray(guests)) fail("Ungültige Anfrage.");
+    const clean = guests.slice(0, 1000).map((g) => ({ vmid: text(g?.vmid, 12), name: text(g?.name, 200), node: text(g?.node, 100) || "Proxmox", kind: g?.kind, state: g?.state, cores: g?.cores, ram: g?.ram, disk: g?.disk, os: text(g?.os, 60), macs: (Array.isArray(g?.macs) ? g.macs : []).map(normalizeMac).filter(Boolean) })).filter((g) => g.vmid && g.name);
+    let created = 0, updated = 0, linked = 0; const hosts = new Map();
+    for (const g of matchGuests(clean, serverId)) {
+      let host = g.server_id || hosts.get(g.node);
+      if (!host) { host = saveItem(null, { type: "server", name: g.node, specs: { os: "Proxmox VE" } }).id; hosts.set(g.node, host); }
+      const old = g.item_id && getItem(g.item_id), specs = Object.fromEntries(Object.entries({ vmid: g.vmid, kind: g.kind, state: g.state, cores: g.cores, ram: g.ram, disk: g.disk, ...(old?.specs.os ? {} : { os: g.os }) }).filter(([, v]) => v != null));
+      const item = saveItem(old?.id || null, { type: "vm", name: old?.name || g.name, parent_id: host, specs: { ...old?.specs, ...specs } });
+      old ? updated++ : created++;
+      for (const mac of g.macs) linked += Number(db.run("UPDATE addresses SET item_id = ? WHERE mac = ? AND item_id IS NULL", item.id, mac).changes);
+    }
+    return { created, updated, linked };
+  }
+
   function loadAll() {
+    const notify = setting("notify");
     const links = new Map();
     for (const l of db.all("SELECT * FROM links")) links.set(l.source, [...(links.get(l.source) || []), l.item_id]);
     return {
@@ -243,12 +326,15 @@ export function createStore(db) {
       items: db.all("SELECT * FROM items ORDER BY name COLLATE NOCASE").map(parse).map((i) => (i.type === "software" ? { ...i, device_ids: links.get(i.id) || [] } : i)),
       sites: db.all("SELECT * FROM sites ORDER BY name"), rooms: db.all("SELECT * FROM rooms ORDER BY name"),
       networks: db.all("SELECT * FROM networks ORDER BY name"), addresses: db.all("SELECT * FROM addresses"),
+      plans: db.all("SELECT * FROM plans ORDER BY name"), pins: db.all("SELECT * FROM pins"), tasks: db.all("SELECT * FROM tasks ORDER BY name"),
+      prints: db.all("SELECT * FROM prints ORDER BY printed_at DESC, rowid DESC").map((p) => ({ ...p, uses: JSON.parse(p.uses) })),
+      kwh_price: setting("kwh_price"), notify: notify && { ...notify, token: undefined, has_token: !!notify.token }, proxmox: setting("proxmox"),
       docs: db.all("SELECT * FROM docs ORDER BY title COLLATE NOCASE").map((d) => ({ ...d, item_ids: links.get(d.id) || [] })),
       files: db.all("SELECT * FROM files ORDER BY created_at DESC"),
       templates: db.all("SELECT * FROM templates ORDER BY name").map((t) => ({ ...t, parts: JSON.parse(t.parts) })),
     };
   }
 
-  return { saveType, removeType, saveBrand, getItem: need, saveItem, removeItem, finishBuild, saveTemplate, planPc, saveSimple, removeSimple, network, compare, importHosts, loadAll,
+  return { setting, setSetting, setPin, finishTask, matchGuests, importGuests, saveType, removeType, saveBrand, getItem: need, saveItem, removeItem, finishBuild, saveTemplate, planPc, saveSimple, removeSimple, network, compare, importHosts, loadAll,
     history: (id) => db.all("SELECT at, text FROM history WHERE item_id = ? ORDER BY id DESC", id) };
 }

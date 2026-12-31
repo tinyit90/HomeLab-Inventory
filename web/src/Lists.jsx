@@ -1,13 +1,17 @@
 import React, { useState } from "react";
 import { Hammer, Plus, Trash2 } from "lucide-react";
 import { AREAS, CONDITIONS, PLANS, SLOTS, STATUS, summary, TYPES, typesOf } from "../../shared/catalog.js";
-import { aboDates, monthlyCost } from "../../shared/abo.js";
+import { monthlyCost } from "../../shared/abo.js";
+import { dueList } from "../../shared/due.js";
+import { Compare } from "./Compare.jsx";
+import { Diary } from "./Diary.jsx";
+import { LentPage, PowerPage, TaskDialog, TaskList } from "./Extra.jsx";
 import { checkBuild } from "../../shared/compat.js";
 import { api, day, daysLeft, Dialog, Empty, Err, eur, Field, go, Head, inUse, ItemRow, Left, placeOf, SaveButtons, Status, TypeIcon, useAction, useApp } from "./ui.jsx";
 import { ItemForm } from "./ItemForm.jsx";
 
 const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
-export const matches = (data, i, q) => { const t = [i.name, i.brand, i.model, i.serial, i.notes, i.shop, TYPES[i.type].label, i.legacy ? "alte hardware" : "", i.year, CONDITIONS[i.condition], PLANS[i.plan], placeOf(data, i.room_id), ...Object.values(i.specs).flat(), ...data.addresses.filter((a) => a.item_id === i.id).flatMap((a) => [a.ip, a.mac, a.mac?.replace(/:/g, ""), a.hostname])].join(" ").toLowerCase(); return words(q).every((w) => t.includes(w)); };
+export const matches = (data, i, q) => { const t = [i.name, i.brand, i.model, i.serial, i.notes, i.shop, i.lent_to, TYPES[i.type].label, i.legacy ? "alte hardware" : "", i.year, CONDITIONS[i.condition], PLANS[i.plan], placeOf(data, i.room_id), ...Object.values(i.specs).flat(), ...data.addresses.filter((a) => a.item_id === i.id).flatMap((a) => [a.ip, a.mac, a.mac?.replace(/:/g, ""), a.hostname])].join(" ").toLowerCase(); return words(q).every((w) => t.includes(w)); };
 
 export function ItemList({ types, items, empty }) {
   const { data } = useApp(), [type, setType] = useState(""), [status, setStatus] = useState("da");
@@ -33,8 +37,11 @@ const PRINT_EMPTY = { drucker: "Trage zuerst deinen Drucker ein. Dann kannst du 
 export function Printing({ tab }) {
   const { data } = useApp(), wish = tab === "wuensche", cur = PRINT[tab] ? tab : "drucker", [add, setAdd] = useState(false), all = data.items.filter((i) => typesOf("druck3d").includes(i.type));
   const wishes = all.filter((i) => i.status === "wunsch"), types = wish ? typesOf("druck3d") : printTypes(cur), list = wish ? wishes : all.filter((i) => types.includes(i.type) && i.status !== "wunsch"), count = (t) => all.filter((i) => t.includes(i.type) && !["wunsch", "verkauft"].includes(i.status)).length;
+  const special = ["tagebuch", "wartung"].includes(tab), tabs = <div className="tabs">{Object.entries(PRINT).map(([k, [l]]) => <button key={k} className="tab" aria-pressed={!wish && !special && cur === k} onClick={() => go(`/druck3d/${k}`)}>{l} ({count(printTypes(k))})</button>)}<button className="tab" aria-pressed={wish} onClick={() => go("/druck3d/wuensche")}>Wunschliste ({wishes.length})</button><button className="tab" aria-pressed={tab === "tagebuch"} onClick={() => go("/druck3d/tagebuch")}>Tagebuch</button><button className="tab" aria-pressed={tab === "wartung"} onClick={() => go("/druck3d/wartung")}>Wartung</button></div>;
+  if (tab === "tagebuch") return <Diary tabs={tabs} />;
+  if (tab === "wartung") { const tasks = data.tasks.filter((t) => data.items.find((i) => i.id === t.item_id)?.type === "drucker3d"); return <><Head title="Wartung" sub="Damit der Drucker lange hält"><button className="btn main" onClick={() => setAdd(true)}><Plus size={18} />Aufgabe</button></Head>{tabs}{tasks.length ? <div className="card pad stack"><TaskList tasks={tasks} showItem /></div> : <Empty title="Noch keine Wartung geplant">Zum Beispiel Achsen schmieren alle 90 Tage oder alle 200 Druckstunden. Die Stunden zählt HausLab aus deinem Tagebuch.</Empty>}{add && <TaskDialog initial={{}} onClose={() => setAdd(false)} />}</>; }
   return <><Head title="3D-Druck" sub={wish && wishes.length ? `Alles zusammen: ${eur(wishes.reduce((n, i) => n + (i.price || 0), 0))}` : "Drucker, Filament, Wechselwerkzeuge und Zubehör"}><button className="btn main" onClick={() => setAdd(true)}><Plus size={18} />{wish ? "Wunsch eintragen" : "Eintragen"}</button></Head>
-    <div className="tabs">{Object.entries(PRINT).map(([k, [l]]) => <button key={k} className="tab" aria-pressed={!wish && cur === k} onClick={() => go(`/druck3d/${k}`)}>{l} ({count(printTypes(k))})</button>)}<button className="tab" aria-pressed={wish} onClick={() => go("/druck3d/wuensche")}>Wunschliste ({wishes.length})</button></div>
+    {tabs}
     <ItemList key={wish ? "w" : cur} types={types} items={list} empty={<Empty title={wish ? "Deine Wunschliste ist leer" : "Noch nichts eingetragen"}>{wish ? "Was hättest du gern? Mit Preis und Link siehst du gleich, was alles zusammen kostet." : PRINT_EMPTY[cur]}</Empty>} />
     {add && <ItemForm initial={{ ...(types.length === 1 ? { type: types[0] } : {}), ...(wish ? { status: "wunsch" } : {}) }} types={types} onClose={() => setAdd(false)} onSaved={(i) => go(`/eintrag/${i.id}`)} />}</>;
 }
@@ -43,7 +50,8 @@ export function Printing({ tab }) {
 export function Stock({ tab }) {
   const { data } = useApp(), old = tab === "alt", [add, setAdd] = useState(false), [plan, setPlan] = useState("");
   const all = data.items.filter((i) => i.legacy), here = all.filter((i) => i.status !== "verkauft"), list = all.filter((i) => !plan || (plan === "offen" ? !i.plan : i.plan === plan));
-  const tabs = <div className="tabs"><button className="tab" aria-pressed={!old} onClick={() => go("/lager")}>Kabel & Ersatzteile</button><button className="tab" aria-pressed={old} onClick={() => go("/lager/alt")}>Alte Hardware ({here.length})</button></div>;
+  const tabs = <div className="tabs"><button className="tab" aria-pressed={!old && tab !== "verliehen"} onClick={() => go("/lager")}>Kabel & Ersatzteile</button><button className="tab" aria-pressed={old} onClick={() => go("/lager/alt")}>Alte Hardware ({here.length})</button><button className="tab" aria-pressed={tab === "verliehen"} onClick={() => go("/lager/verliehen")}>Verliehen ({data.items.filter((i) => i.lent_to).length})</button></div>;
+  if (tab === "verliehen") return <LentPage tabs={tabs} />;
   if (!old) return <AreaPage area="lager" sub="Kabel, Ersatzteile und alte Hardware" emptyText="Was liegt in deinen Schubladen? Einzelne PC-Teile gehören in die PC-Werkstatt, altes Zeug in „Alte Hardware“." tabs={tabs} />;
   const types = Object.keys(TYPES).filter((t) => !["software", "vm", "filament"].includes(t));
   return <><Head title="Alte Hardware" sub="Ohne Rechnung und Garantie, aber noch da"><button className="btn main" onClick={() => setAdd(true)}><Plus size={18} />Eintragen</button></Head>{tabs}
@@ -64,7 +72,7 @@ export function Workshop() {
   const pcs = data.items.filter((i) => i.type === "pc" && i.status !== "verkauft"), partTypes = typesOf("werkstatt").filter((t) => TYPES[t].part);
   const needed = SLOTS.filter((s) => s.need).length;
   return <><Head title="PC-Werkstatt" sub="Selbstgebaute PCs, Einzelteile und Vorlagen"><button className="btn" onClick={() => setAdd(tab === "teile" ? partTypes : ["pc"])}><Plus size={18} />{tab === "teile" ? "Teil eintragen" : "Vorhandener PC"}</button><button className="btn main" onClick={() => setPlan("")}><Hammer size={18} />Neuen PC planen</button></Head>
-    <div className="tabs">{[["pcs", `PCs (${pcs.length})`], ["teile", `Einzelteile (${data.items.filter((i) => partTypes.includes(i.type) && i.status !== "verkauft").length})`], ["vorlagen", `Vorlagen (${data.templates.length})`]].map(([k, l]) => <button key={k} className="tab" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="tabs">{[["pcs", `PCs (${pcs.length})`], ["teile", `Einzelteile (${data.items.filter((i) => partTypes.includes(i.type) && i.status !== "verkauft").length})`], ["vorlagen", `Vorlagen (${data.templates.length})`], ["vergleich", "Vergleichen"]].map(([k, l]) => <button key={k} className="tab" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
     <Err>{err}</Err>
     {tab === "pcs" && (pcs.length ? <div className="cols" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,310px),1fr))" }}>{pcs.map((pc) => { const parts = data.items.filter((i) => i.parent_id === pc.id && TYPES[i.type].part), { results, missing } = checkBuild(parts), bad = results.filter((r) => r.level === "error").length, one = (t) => parts.find((p) => p.type === t)?.name;
       return <button key={pc.id} className="card pad stack" style={{ alignContent: "start" }} onClick={() => go(`/eintrag/${pc.id}`)}><div className="row between"><span className="strong any" style={{ fontSize: 17 }}>{pc.name}</span><Status s={pc.status} /></div>
@@ -73,28 +81,21 @@ export function Workshop() {
         <div className="row between wrap"><b>{eur(parts.reduce((n, p) => n + (p.price || 0), 0))}</b>{bad ? <span className="chip red">{bad} {bad === 1 ? "Teil passt" : "Dinge passen"} nicht</span> : missing.length ? <span className="chip">{needed - missing.length} von {needed} Pflichtteilen</span> : <span className="chip green">Vollständig</span>}</div></button>; })}</div>
       : <Empty title="Dein erster PC" action={<button className="btn main" onClick={() => setPlan("")}><Hammer size={18} />Neuen PC planen</button>}>Plane einen neuen PC oder trage einen vorhandenen ein. HausLab prüft, ob die Teile zusammenpassen, und rechnet die Kosten aus.</Empty>)}
     {tab === "teile" && <ItemList types={partTypes} empty={<Empty title="Noch keine Einzelteile">Trage ein, was in der Schublade liegt: alte Grafikkarten, RAM, Festplatten. Beim nächsten PC kannst du sie direkt einplanen.</Empty>} />}
+    {tab === "vergleich" && <Compare />}
     {tab === "vorlagen" && (data.templates.length ? <div className="card list">{data.templates.map((t) => <div key={t.id}><span className="tile"><Hammer size={19} /></span><div className="grow"><div className="strong any">{t.name}</div><div className="small mute any">{t.parts.map((p) => p.name).join(" · ")}</div></div><button className="btn sm" onClick={() => setPlan(t.id)}>Verwenden</button><button className="ico" aria-label={`Vorlage ${t.name} löschen`} onClick={() => confirm(`Vorlage „${t.name}“ löschen?`) && run(() => api("DELETE", `/templates/${t.id}`))}><Trash2 size={18} /></button></div>)}</div> : <Empty title="Noch keine Vorlagen">Öffne einen PC mit Teilen und klicke auf „Als Vorlage speichern“. Damit planst du den nächsten in einem Schritt.</Empty>)}
     {plan !== null && <PlanDialog template={plan} onClose={() => setPlan(null)} />}{add && <ItemForm initial={add.length === 1 ? { type: add[0] } : { status: "lager" }} types={add} onClose={() => setAdd(null)} onSaved={(i) => go(`/eintrag/${i.id}`)} />}</>;
 }
 
-function aboSoon(i) {
-  const { expires, cancel_by } = aboDates(i), s = i.specs, abo = s.license === "Abo", gone = s.cancelled === "ja", out = [];
-  if (cancel_by && !gone && daysLeft(cancel_by) >= 0 && daysLeft(cancel_by) <= 60) out.push([i, cancel_by, "Kündigen bis"]);
-  // Monatliche Abos verlängern sich ständig, das wäre nur Lärm
-  if (expires && daysLeft(expires) <= 60 && daysLeft(expires) >= -30 && !(abo && !gone && s.interval === "monatlich")) out.push([i, expires, abo ? (gone ? "Abo endet" : "Abo verlängert sich") : "Lizenz läuft ab"]);
-  return out;
-}
-
 export function Start() {
   const { data } = useApp(), [add, setAdd] = useState(false), [plan, setPlan] = useState(false), items = data.items;
-  const soon = [...items.filter((i) => inUse(i) && i.warranty_until && daysLeft(i.warranty_until) >= 0 && daysLeft(i.warranty_until) <= 90).map((i) => [i, i.warranty_until, "Garantie endet"]), ...items.filter((i) => i.type === "software" && inUse(i)).flatMap((i) => aboSoon(i))].sort((a, b) => a[1].localeCompare(b[1]));
+  const soon = dueList(data);
   const low = items.filter((i) => i.type === "filament" && inUse(i) && i.specs.left != null && i.specs.left < 150), planned = items.filter((i) => TYPES[i.type].build && i.status === "geplant"), recent = [...items].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6);
   const monthly = items.reduce((n, i) => n + (monthlyCost(i) || 0), 0);
   const value = items.filter((i) => inUse(i) && i.type !== "software").reduce((n, i) => n + (i.price || 0), 0);
   return <><Head title="Übersicht" sub={items.length ? `${items.filter(inUse).length} Einträge im Haus, Kaufwert zusammen ${eur(value)}${monthly ? `, Abos ${eur(monthly)} im Monat` : ""}` : "Willkommen in HausLab"}><button className="btn" onClick={() => setPlan(true)}><Hammer size={18} />PC planen</button><button className="btn main" onClick={() => setAdd(true)}><Plus size={18} />Eintragen</button></Head>
     {!items.length && <Empty title="So fängst du an" action={<button className="btn main" onClick={() => setPlan(true)}><Hammer size={18} />PC planen</button>}>Am besten mit deinem Haupt-PC und seinen Teilen. Rechnungen kannst du einfach mit dem Handy fotografieren und anhängen.</Empty>}
     {items.length > 0 && <div className="two"><div className="stack">
-      <section className="stack" style={{ gap: 9 }}><h2>Läuft bald ab</h2>{soon.length ? <div className="card list">{soon.slice(0, 8).map(([i, d, t]) => <ItemRow key={i.id + t} item={i} sub={t === "Kündigen bis" ? `Kündigen bis zum ${day(d)}` : `${t} am ${day(d)}`} right={<Left date={d} />} />)}</div> : <div className="card pad mute">In nächster Zeit läuft nichts ab.</div>}</section>
+      <section className="stack" style={{ gap: 9 }}><h2>Steht bald an</h2>{soon.length ? <div className="card list">{soon.slice(0, 10).map((d) => <ItemRow key={d.id} item={d.item} sub={d.text} right={d.kind === "wartung" ? <span className={"chip " + (d.left <= 0 ? "red" : "amber")}>{d.left <= 0 ? "fällig" : `in ${d.left} ${d.left === 1 ? "Tag" : "Tagen"}`}</span> : d.kind === "verliehen" && d.left < 0 ? <span className="chip red">überfällig</span> : <Left date={d.date} />} />)}</div> : <div className="card pad mute">In nächster Zeit steht nichts an.</div>}</section>
       {low.length > 0 && <section className="stack" style={{ gap: 9 }}><h2>Filament fast leer</h2><div className="card list">{low.map((i) => <ItemRow key={i.id} item={i} sub={summary(i)} right={<span className="chip red">{i.specs.left} g</span>} />)}</div></section>}</div>
       <div className="stack">{planned.length > 0 && <section className="stack" style={{ gap: 9 }}><h2>In Planung</h2><div className="card list">{planned.map((i) => { const w = items.filter((p) => p.parent_id === i.id && p.status === "wunsch"); return <ItemRow key={i.id} item={i} sub={w.length ? `Noch ${w.length} ${w.length === 1 ? "Teil" : "Teile"} zu kaufen, ${eur(w.reduce((n, p) => n + (p.price || 0), 0))}` : "Nichts mehr zu kaufen"} />; })}</div></section>}
       <section className="stack" style={{ gap: 9 }}><h2>Zuletzt eingetragen</h2><div className="card list">{recent.map((i) => <ItemRow key={i.id} item={i} sub={summary(i) || TYPES[i.type].label} />)}</div></section></div></div>}
@@ -110,4 +111,9 @@ export function Search({ q }) {
     {loose.length > 0 && <div className="card list">{loose.map((a) => <button key={a.id} onClick={() => go(`/netzwerk/${a.network_id}`)}><span className="grow"><span className="strong">{a.hostname || "Unbekanntes Gerät"}</span><span className="mute small mono" style={{ display: "block" }}>{[a.ip, a.mac].filter(Boolean).join(" · ")}</span></span></button>)}</div>}
     {docs.length > 0 && <div className="card list">{docs.map((d) => <button key={d.id} onClick={() => go(`/dokument/${d.id}`)}><span className="strong">{d.title}</span></button>)}</div>}
     {files.length > 0 && <div className="card list">{files.map((f) => <button key={f.id} onClick={() => go(f.item_id ? `/eintrag/${f.item_id}` : `/dokument/${f.doc_id}`)}><span className="strong any">{f.name}</span></button>)}</div>}</>;
+}
+
+export function Devices({ tab }) {
+  const power = tab === "strom", tabs = <div className="tabs"><button className="tab" aria-pressed={!power} onClick={() => go("/geraete")}>Geräte</button><button className="tab" aria-pressed={power} onClick={() => go("/geraete/strom")}>Stromkosten</button></div>;
+  return power ? <PowerPage tabs={tabs} /> : <AreaPage area="geraete" tabs={tabs} sub="Handys, Monitore, Fernseher, Drucker und alles andere mit Stecker" emptyText="Trage dein erstes Gerät ein. Foto und Rechnung hängst du direkt mit dem Handy an." />;
 }

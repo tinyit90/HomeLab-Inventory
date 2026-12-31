@@ -4,6 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./db.js";
 import { createApp } from "./app.js";
+import { createMonitor } from "./online.js";
+import { startReminders } from "./notify.js";
 import { makeReport } from "./report.js";
 
 const dir = path.resolve(process.env.DATA_DIR || "data"), port = Number(process.env.PORT || 3000), KEEP = 14;
@@ -26,7 +28,8 @@ function backup() {
   fs.renameSync(tmp, file);
   return file;
 }
-const { app, store } = createApp({ db, dir, dist: path.join(path.dirname(fileURLToPath(import.meta.url)), "../dist"), backup });
+const monitor = createMonitor(db);
+const { app, store } = createApp({ monitor, db, dir, dist: path.join(path.dirname(fileURLToPath(import.meta.url)), "../dist"), backup });
 function nightly() {
   try {
     backup();
@@ -35,6 +38,8 @@ function nightly() {
   } catch (e) { console.error("Backup fehlgeschlagen:", e.message); }
 }
 nightly(); setInterval(nightly, 864e5).unref();
+monitor.start();
+startReminders({ db, store });
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`HausLab läuft auf Port ${port}`));
 for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => { server.close(() => { db.close(); process.exit(0); }); setTimeout(() => process.exit(0), 3000).unref(); });

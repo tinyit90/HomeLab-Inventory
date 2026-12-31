@@ -4,10 +4,10 @@ import { FILE_KINDS } from "../../shared/catalog.js";
 import { api, Err, useAction, useApp } from "./ui.jsx";
 
 const size = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1).replace(".", ",")} MB`);
-export function Files({ item, doc, start }) {
+export function Files({ item, doc, print, start }) {
   const { data } = useApp(), { run, err, busy } = useAction(), input = useRef(null), [kind, setKind] = useState(start || (doc ? "handbuch" : "rechnung"));
-  const files = data.files.filter((f) => (item ? f.item_id === item : f.doc_id === doc)), isPhoto = (f) => /^image\/(png|jpeg|webp|gif)$/.test(f.mime);
-  const upload = (list) => run(async () => { for (const f of list) await api("POST", `/files?${new URLSearchParams({ ...(item ? { item } : { doc }), kind: f.type.startsWith("image/") && kind !== "rechnung" ? "foto" : kind, name: f.name })}`, f, { "Content-Type": f.type || "application/octet-stream" }); });
+  const files = data.files.filter((f) => (item ? f.item_id === item : print ? f.print_id === print : f.doc_id === doc)), isPhoto = (f) => /^image\/(png|jpeg|webp|gif)$/.test(f.mime);
+  const upload = (list) => run(async () => { for (const f of list) await api("POST", `/files?${new URLSearchParams({ ...(item ? { item } : print ? { print } : { doc }), kind: f.type.startsWith("image/") && kind !== "rechnung" ? "foto" : kind, name: f.name })}`, f, { "Content-Type": f.type || "application/octet-stream" }); });
   const del = (f) => confirm(`„${f.name}“ löschen?`) && run(() => api("DELETE", `/files/${f.id}`));
   return <section className="card pad stack">
     <h2>Dateien</h2>
